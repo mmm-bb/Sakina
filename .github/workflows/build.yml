@@ -1,4 +1,3 @@
-
 name: Build APK
 on:
   push:
@@ -27,8 +26,8 @@ jobs:
                   applicationId = "com.sakina.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 3
-                  versionName = "1.2"
+                  versionCode = 6
+                  versionName = "1.5"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -52,6 +51,9 @@ jobs:
           cat > 'app/src/main/AndroidManifest.xml' <<'SAKINA_EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.VIBRATE" />
+
               <application
                   android:allowBackup="true"
                   android:icon="@mipmap/ic_launcher"
@@ -81,6 +83,10 @@ jobs:
                           android:name="android.appwidget.provider"
                           android:resource="@xml/quote_widget_info" />
                   </receiver>
+
+                  <receiver
+                      android:name=".AdhanReceiver"
+                      android:exported="false" />
               </application>
           </manifest>
           SAKINA_EOF
@@ -322,18 +328,247 @@ jobs:
                   sp(c).edit().putInt("idx", next).apply()
                   return next
               }
+
+              fun favorites(c: Context): Set<String> =
+                  sp(c).getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+
+              fun toggleFavorite(c: Context, quote: Quote): Set<String> {
+                  val key = "${quote.text}|||${quote.source}"
+                  val cur = favorites(c).toMutableSet()
+                  if (key in cur) cur.remove(key) else cur.add(key)
+                  sp(c).edit().putStringSet("favorites", cur).apply()
+                  return cur
+              }
+
+              fun isFavorite(c: Context, quote: Quote): Boolean {
+                  val key = "${quote.text}|||${quote.source}"
+                  return key in favorites(c)
+              }
+
+              fun tasbihCount(c: Context): Int = sp(c).getInt("tasbih", 0)
+
+              fun saveTasbih(c: Context, v: Int) {
+                  sp(c).edit().putInt("tasbih", v).apply()
+              }
+
+              fun fontScale(c: Context): Float = sp(c).getFloat("font_scale", 1.0f)
+
+              fun saveFontScale(c: Context, scale: Float) {
+                  sp(c).edit().putFloat("font_scale", scale).apply()
+              }
+
+              fun cityIndex(c: Context): Int = sp(c).getInt("city_idx", 0)
+
+              fun saveCityIndex(c: Context, idx: Int) {
+                  sp(c).edit().putInt("city_idx", idx).apply()
+              }
+
+              fun adhanEnabled(c: Context): Boolean = sp(c).getBoolean("adhan_on", true)
+
+              fun saveAdhanEnabled(c: Context, on: Boolean) {
+                  sp(c).edit().putBoolean("adhan_on", on).apply()
+              }
+          }
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/java/com/sakina/app/PrayerTimes.kt')"
+          cat > 'app/src/main/java/com/sakina/app/PrayerTimes.kt' <<'SAKINA_EOF'
+          package com.sakina.app
+
+          import android.app.AlarmManager
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.media.RingtoneManager
+          import android.os.Build
+          import androidx.core.app.NotificationCompat
+          import java.util.Calendar
+          import java.util.Locale
+          import kotlin.math.*
+
+          data class City(val name: String, val lat: Double, val lng: Double, val tzOffset: Double)
+
+          data class PrayerTime(val name: String, val hour: Int, val minute: Int) {
+              fun formatted(): String = String.format(Locale.US, "%02d:%02d", hour, minute)
+              fun totalMinutes(): Int = hour * 60 + minute
+          }
+
+          object PrayerCalculator {
+              val cities = listOf(
+                  City("هجين", 34.695, 40.831, 3.0),
+                  City("دير الزور", 35.335, 40.141, 3.0),
+                  City("دمشق", 33.513, 36.276, 3.0),
+                  City("حلب", 36.202, 37.134, 3.0),
+                  City("بغداد", 33.315, 44.366, 3.0),
+                  City("عمّان", 31.953, 35.911, 3.0),
+                  City("الرياض", 24.713, 46.675, 3.0)
+              )
+
+              fun calculate(city: City, cal: Calendar = Calendar.getInstance()): List<PrayerTime> {
+                  val y = cal.get(Calendar.YEAR)
+                  val m = cal.get(Calendar.MONTH) + 1
+                  val d = cal.get(Calendar.DAY_OF_MONTH)
+
+                  val jd = julianDate(y, m, d)
+                  val n = jd - 2451545.0
+
+                  val g = fixAngle(357.529 + 0.98560028 * n)
+                  val q = fixAngle(280.459 + 0.98564736 * n)
+                  val l = fixAngle(q + 1.915 * dSin(g) + 0.020 * dSin(2 * g))
+                  val e = 23.439 - 0.00000036 * n
+
+                  val ra = dAtan2(dCos(e) * dSin(l), dCos(l)) / 15.0
+                  val decl = dAsin(dSin(e) * dSin(l))
+                  val eqTime = q / 15.0 - fixHour(ra)
+
+                  val noon = fixHour(12.0 + city.tzOffset - city.lng / 15.0 - eqTime)
+                  val fajr = noon - hourAngle(city.lat, decl, -18.0)
+                  val asr = noon + asrHourAngle(city.lat, decl)
+                  val maghrib = noon + hourAngle(city.lat, decl, -0.833)
+                  val isha = noon + hourAngle(city.lat, decl, -17.0)
+
+                  return listOf(
+                      toPrayer("الفجر", fajr),
+                      toPrayer("الظهر", noon + 0.03),
+                      toPrayer("العصر", asr),
+                      toPrayer("المغرب", maghrib + 0.03),
+                      toPrayer("العشاء", isha)
+                  )
+              }
+
+              private fun toPrayer(name: String, h: Double): PrayerTime {
+                  val totalMin = (fixHour(h) * 60.0).roundToInt() % 1440
+                  return PrayerTime(name, totalMin / 60, totalMin % 60)
+              }
+
+              private fun julianDate(y: Int, m: Int, d: Int): Double {
+                  var yy = y
+                  var mm = m
+                  if (mm <= 2) { yy -= 1; mm += 12 }
+                  val a = yy / 100
+                  val b = 2 - a + a / 4
+                  return floor(365.25 * (yy + 4716)) + floor(30.6001 * (mm + 1)) + d + b - 1524.5
+              }
+
+              private fun hourAngle(lat: Double, decl: Double, alt: Double): Double {
+                  val cosH = (dSin(alt) - dSin(lat) * dSin(decl)) / (dCos(lat) * dCos(decl))
+                  return dAcos(cosH.coerceIn(-1.0, 1.0)) / 15.0
+              }
+
+              private fun asrHourAngle(lat: Double, decl: Double): Double {
+                  val alt = dAcot(1.0 + dTan(abs(lat - decl)))
+                  return hourAngle(lat, decl, alt)
+              }
+
+              private fun fixAngle(a: Double): Double = a - 360.0 * floor(a / 360.0)
+              private fun fixHour(a: Double): Double = a - 24.0 * floor(a / 24.0)
+              private fun dSin(d: Double) = sin(Math.toRadians(d))
+              private fun dCos(d: Double) = cos(Math.toRadians(d))
+              private fun dTan(d: Double) = tan(Math.toRadians(d))
+              private fun dAsin(x: Double) = Math.toDegrees(asin(x))
+              private fun dAcos(x: Double) = Math.toDegrees(acos(x))
+              private fun dAtan2(y: Double, x: Double) = Math.toDegrees(atan2(y, x))
+              private fun dAcot(x: Double) = Math.toDegrees(atan(1.0 / x))
+
+              fun nextPrayerIndex(times: List<PrayerTime>): Int {
+                  val now = Calendar.getInstance()
+                  val cur = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+                  val idx = times.indexOfFirst { it.totalMinutes() > cur }
+                  return if (idx >= 0) idx else 0
+              }
+
+              fun scheduleNextAdhan(context: Context) {
+                  val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  val intent = Intent(context, AdhanReceiver::class.java)
+                  val pending = PendingIntent.getBroadcast(
+                      context, 100, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+                  if (!Prefs.adhanEnabled(context)) {
+                      am.cancel(pending)
+                      return
+                  }
+                  val city = cities.getOrElse(Prefs.cityIndex(context)) { cities[0] }
+                  val now = Calendar.getInstance()
+                  val today = calculate(city, now)
+                  val curMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+                  var target = today.firstOrNull { it.totalMinutes() > curMin }
+                  val targetCal = Calendar.getInstance()
+                  if (target == null) {
+                      targetCal.add(Calendar.DAY_OF_YEAR, 1)
+                      target = calculate(city, targetCal).first()
+                  }
+                  targetCal.set(Calendar.HOUR_OF_DAY, target.hour)
+                  targetCal.set(Calendar.MINUTE, target.minute)
+                  targetCal.set(Calendar.SECOND, 0)
+                  targetCal.set(Calendar.MILLISECOND, 0)
+
+                  intent.putExtra("prayer_name", target.name)
+                  val updatedPending = PendingIntent.getBroadcast(
+                      context, 100, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+                  am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, targetCal.timeInMillis, updatedPending)
+              }
+          }
+
+          class AdhanReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val prayerName = intent.getStringExtra("prayer_name") ?: "الصلاة"
+                  val channelId = "sakina_adhan_channel"
+                  val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val ch = NotificationChannel(
+                          channelId,
+                          "تنبيهات الأذان",
+                          NotificationManager.IMPORTANCE_HIGH
+                      ).apply { description = "إشعار عند دخول وقت الصلاة" }
+                      nm.createNotificationChannel(ch)
+                  }
+
+                  val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                  val openIntent = Intent(context, MainActivity::class.java)
+                  val contentPending = PendingIntent.getActivity(
+                      context, 0, openIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+
+                  val notif = NotificationCompat.Builder(context, channelId)
+                      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                      .setContentTitle("سكينة · حان وقت صلاة $prayerName")
+                      .setContentText("حيّ على الصلاة، حيّ على الفلاح")
+                      .setSound(sound)
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(contentPending)
+                      .build()
+
+                  nm.notify(prayerName.hashCode(), notif)
+                  PrayerCalculator.scheduleNextAdhan(context)
+              }
           }
           SAKINA_EOF
           mkdir -p "$(dirname 'app/src/main/java/com/sakina/app/MainActivity.kt')"
           cat > 'app/src/main/java/com/sakina/app/MainActivity.kt' <<'SAKINA_EOF'
           package com.sakina.app
 
+          import android.Manifest
           import android.appwidget.AppWidgetManager
+          import android.content.ClipData
+          import android.content.ClipboardManager
           import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Build
           import android.os.Bundle
           import android.widget.Toast
           import androidx.activity.ComponentActivity
+          import androidx.activity.compose.rememberLauncherForActivityResult
           import androidx.activity.compose.setContent
+          import androidx.activity.result.contract.ActivityResultContracts
           import androidx.compose.foundation.BorderStroke
           import androidx.compose.foundation.background
           import androidx.compose.foundation.border
@@ -361,6 +596,7 @@ jobs:
           import androidx.compose.runtime.CompositionLocalProvider
           import androidx.compose.runtime.LaunchedEffect
           import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.mutableIntStateOf
           import androidx.compose.runtime.mutableStateOf
           import androidx.compose.runtime.remember
           import androidx.compose.runtime.setValue
@@ -369,7 +605,9 @@ jobs:
           import androidx.compose.ui.draw.clip
           import androidx.compose.ui.graphics.Brush
           import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.hapticfeedback.HapticFeedbackType
           import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.platform.LocalHapticFeedback
           import androidx.compose.ui.platform.LocalLayoutDirection
           import androidx.compose.ui.text.font.FontFamily
           import androidx.compose.ui.text.font.FontStyle
@@ -389,6 +627,7 @@ jobs:
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   QuoteWidget.scheduleNext(this)
+                  PrayerCalculator.scheduleNextAdhan(this)
                   setContent {
                       var showStart by remember { mutableStateOf(true) }
                       if (showStart) {
@@ -418,7 +657,6 @@ jobs:
                       ) {
                           Spacer(Modifier.height(12.dp))
 
-                          // العنوان والوصف
                           Column(horizontalAlignment = Alignment.CenterHorizontally) {
                               Text(
                                   "سكينة",
@@ -429,13 +667,12 @@ jobs:
                               )
                               Spacer(Modifier.height(6.dp))
                               Text(
-                                  "كلمة طيبة على شاشتك",
+                                  "كلمة طيبة ومواقيت صلاة على شاشتك",
                                   color = Ivory.copy(alpha = 0.8f),
                                   fontSize = 15.sp
                               )
                               Spacer(Modifier.height(28.dp))
 
-                              // بطاقة شرح عمل التطبيق
                               Box(
                                   Modifier
                                       .fillMaxWidth()
@@ -445,7 +682,7 @@ jobs:
                                       .padding(22.dp)
                               ) {
                                   Column(
-                                      verticalArrangement = Arrangement.spacedBy(14.dp),
+                                      verticalArrangement = Arrangement.spacedBy(12.dp),
                                       horizontalAlignment = Alignment.Start
                                   ) {
                                       Text(
@@ -457,22 +694,22 @@ jobs:
                                           textAlign = TextAlign.Center
                                       )
                                       Text(
-                                          "• يعرض لك التطبيق آيات قرآنية قصيرة، وأذكاراً، وأحاديث، وحكماً على شاشتك الرئيسية.",
+                                          "• يعرض لك آيات قرآنية قصيرة، وأذكاراً، وأحاديث، وحكماً على الشاشة الرئيسية وشاشة القفل.",
                                           color = Ivory,
-                                          fontSize = 15.sp,
-                                          lineHeight = 24.sp
+                                          fontSize = 14.sp,
+                                          lineHeight = 22.sp
                                       )
                                       Text(
-                                          "• داخل التطبيق يتغير الاقتباس تلقائياً كل 30 ثانية.",
+                                          "• يضم بطاقة مواقيت الصلاة الخمس مع تنبيه تلقائي عند دخول وقت الأذان (بدون إنترنت).",
                                           color = Ivory,
-                                          fontSize = 15.sp,
-                                          lineHeight = 24.sp
+                                          fontSize = 14.sp,
+                                          lineHeight = 22.sp
                                       )
                                       Text(
-                                          "• في الودجت على الشاشة الرئيسية يتغير تلقائياً عند فتح قفل الهاتف، أو بضغطة واحدة عليه.",
+                                          "• يتضمن ميزة المفضلة، ونسخ ومشاركة الآيات، وعدّاد تسبيح مدمج.",
                                           color = Ivory,
-                                          fontSize = 15.sp,
-                                          lineHeight = 24.sp
+                                          fontSize = 14.sp,
+                                          lineHeight = 22.sp
                                       )
                                   }
                               }
@@ -498,7 +735,6 @@ jobs:
                               }
                           }
 
-                          // توقيع المصمم
                           Column(
                               horizontalAlignment = Alignment.CenterHorizontally,
                               modifier = Modifier.padding(bottom = 12.dp)
@@ -513,11 +749,7 @@ jobs:
                                           .height(1.dp)
                                           .background(Gold.copy(alpha = 0.6f))
                                   )
-                                  Text(
-                                      "  ✦  ",
-                                      color = Gold,
-                                      fontSize = 14.sp
-                                  )
+                                  Text("  ✦  ", color = Gold, fontSize = 14.sp)
                                   Box(
                                       Modifier
                                           .width(32.dp)
@@ -550,8 +782,26 @@ jobs:
           @Composable
           fun SakinaApp() {
               val ctx = LocalContext.current
+              val haptics = LocalHapticFeedback.current
+
               var enabled by remember { mutableStateOf(Prefs.enabled(ctx)) }
               var quote by remember { mutableStateOf(Quotes.next(ctx, enabled)) }
+              var favorites by remember { mutableStateOf(Prefs.favorites(ctx)) }
+              var showFavorites by remember { mutableStateOf(false) }
+              var tasbih by remember { mutableIntStateOf(Prefs.tasbihCount(ctx)) }
+              var fontScale by remember { mutableStateOf(Prefs.fontScale(ctx)) }
+              var cityIdx by remember { mutableIntStateOf(Prefs.cityIndex(ctx)) }
+              var adhanOn by remember { mutableStateOf(Prefs.adhanEnabled(ctx)) }
+
+              val notifLauncher = rememberLauncherForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { }
+
+              LaunchedEffect(Unit) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+              }
 
               LaunchedEffect(enabled) {
                   while (true) {
@@ -559,6 +809,11 @@ jobs:
                       quote = Quotes.next(ctx, enabled)
                   }
               }
+
+              val city = PrayerCalculator.cities.getOrElse(cityIdx) { PrayerCalculator.cities[0] }
+              val prayerTimes = remember(cityIdx) { PrayerCalculator.calculate(city) }
+              val nextPrayerIdx = remember(prayerTimes) { PrayerCalculator.nextPrayerIndex(prayerTimes) }
+              val isFav = "${quote.text}|||${quote.source}" in favorites
 
               CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                   Box(
@@ -575,11 +830,11 @@ jobs:
                               .padding(24.dp),
                           horizontalAlignment = Alignment.CenterHorizontally
                       ) {
-                          Spacer(Modifier.height(24.dp))
+                          Spacer(Modifier.height(16.dp))
                           Text(
                               "سكينة",
                               color = Gold,
-                              fontSize = 40.sp,
+                              fontSize = 38.sp,
                               fontFamily = FontFamily.Serif,
                               fontWeight = FontWeight.Bold
                           )
@@ -589,15 +844,16 @@ jobs:
                               color = Ivory.copy(alpha = 0.7f),
                               fontSize = 14.sp
                           )
-                          Spacer(Modifier.height(28.dp))
+                          Spacer(Modifier.height(22.dp))
 
+                          // بطاقة الاقتباس
                           Box(
                               Modifier
                                   .fillMaxWidth()
                                   .clip(RoundedCornerShape(26.dp))
                                   .background(Navy)
                                   .border(BorderStroke(1.5.dp, Gold), RoundedCornerShape(26.dp))
-                                  .padding(26.dp),
+                                  .padding(24.dp),
                               contentAlignment = Alignment.Center
                           ) {
                               Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -606,8 +862,8 @@ jobs:
                                   Text(
                                       quote.text,
                                       color = Ivory,
-                                      fontSize = 24.sp,
-                                      lineHeight = 40.sp,
+                                      fontSize = (22f * fontScale).sp,
+                                      lineHeight = (38f * fontScale).sp,
                                       fontFamily = FontFamily.Serif,
                                       textAlign = TextAlign.Center
                                   )
@@ -616,9 +872,291 @@ jobs:
                               }
                           }
 
-                          Spacer(Modifier.height(28.dp))
-                          Text("ما الذي يظهر في الودجت؟", color = Ivory, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                           Spacer(Modifier.height(12.dp))
+
+                          // أزرار النسخ والمشاركة والمفضلة
+                          Row(
+                              Modifier.fillMaxWidth(),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {
+                              OutlinedButton(
+                                  onClick = {
+                                      val formatted = "${quote.text}\n— (${quote.source})"
+                                      val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                      clipboard.setPrimaryClip(ClipData.newPlainText("سكينة", formatted))
+                                      Toast.makeText(ctx, "تم النسخ", Toast.LENGTH_SHORT).show()
+                                  },
+                                  modifier = Modifier.weight(1f).height(46.dp),
+                                  shape = RoundedCornerShape(14.dp),
+                                  border = BorderStroke(1.dp, Gold),
+                                  colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)
+                              ) {
+                                  Text("نسخ", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                              }
+
+                              OutlinedButton(
+                                  onClick = {
+                                      favorites = Prefs.toggleFavorite(ctx, quote)
+                                      val msg = if ("${quote.text}|||${quote.source}" in favorites) "أُضيف إلى المفضلة" else "أُزيل من المفضلة"
+                                      Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                                  },
+                                  modifier = Modifier.weight(1f).height(46.dp),
+                                  shape = RoundedCornerShape(14.dp),
+                                  border = BorderStroke(1.dp, Gold),
+                                  colors = ButtonDefaults.outlinedButtonColors(
+                                      containerColor = if (isFav) Gold.copy(alpha = 0.2f) else Color.Transparent,
+                                      contentColor = Gold
+                                  )
+                              ) {
+                                  Text(if (isFav) "محفوظ ♥" else "مفضلة ♡", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                              }
+
+                              Button(
+                                  onClick = {
+                                      val formatted = "${quote.text}\n— (${quote.source})\n\nمن تطبيق سكينة"
+                                      val sendIntent = Intent().apply {
+                                          action = Intent.ACTION_SEND
+                                          putExtra(Intent.EXTRA_TEXT, formatted)
+                                          type = "text/plain"
+                                      }
+                                      ctx.startActivity(Intent.createChooser(sendIntent, "مشاركة عبر"))
+                                  },
+                                  modifier = Modifier.weight(1f).height(46.dp),
+                                  shape = RoundedCornerShape(14.dp),
+                                  colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
+                              ) {
+                                  Text("مشاركة", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                              }
+                          }
+
+                          Spacer(Modifier.height(10.dp))
+
+                          // التحكم في حجم الخط وعرض المفضلة
+                          Row(
+                              Modifier.fillMaxWidth(),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp),
+                              verticalAlignment = Alignment.CenterVertically
+                          ) {
+                              OutlinedButton(
+                                  onClick = {
+                                      val next = (fontScale - 0.1f).coerceAtLeast(0.8f)
+                                      fontScale = next
+                                      Prefs.saveFontScale(ctx, next)
+                                  },
+                                  modifier = Modifier.weight(1f).height(42.dp),
+                                  shape = RoundedCornerShape(12.dp),
+                                  border = BorderStroke(1.dp, Gold.copy(alpha = 0.5f)),
+                                  colors = ButtonDefaults.outlinedButtonColors(contentColor = Ivory)
+                              ) {
+                                  Text("خط أصغر -", fontSize = 13.sp)
+                              }
+                              OutlinedButton(
+                                  onClick = {
+                                      val next = (fontScale + 0.1f).coerceAtMost(1.4f)
+                                      fontScale = next
+                                      Prefs.saveFontScale(ctx, next)
+                                  },
+                                  modifier = Modifier.weight(1f).height(42.dp),
+                                  shape = RoundedCornerShape(12.dp),
+                                  border = BorderStroke(1.dp, Gold.copy(alpha = 0.5f)),
+                                  colors = ButtonDefaults.outlinedButtonColors(contentColor = Ivory)
+                              ) {
+                                  Text("خط أكبر +", fontSize = 13.sp)
+                              }
+                          }
+
+                          if (favorites.isNotEmpty()) {
+                              Spacer(Modifier.height(10.dp))
+                              OutlinedButton(
+                                  onClick = { showFavorites = !showFavorites },
+                                  modifier = Modifier.fillMaxWidth().height(44.dp),
+                                  shape = RoundedCornerShape(12.dp),
+                                  border = BorderStroke(1.dp, Gold.copy(alpha = 0.6f)),
+                                  colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)
+                              ) {
+                                  Text(
+                                      if (showFavorites) "إخفاء المفضلة (${favorites.size})" else "عرض المفضلة (${favorites.size})",
+                                      fontSize = 14.sp
+                                  )
+                              }
+                          }
+
+                          if (showFavorites && favorites.isNotEmpty()) {
+                              Spacer(Modifier.height(10.dp))
+                              Column(
+                                  Modifier
+                                      .fillMaxWidth()
+                                      .clip(RoundedCornerShape(18.dp))
+                                      .background(Navy)
+                                      .border(BorderStroke(1.dp, Gold.copy(alpha = 0.5f)), RoundedCornerShape(18.dp))
+                                      .padding(14.dp),
+                                  verticalArrangement = Arrangement.spacedBy(10.dp)
+                              ) {
+                                  favorites.forEach { entry ->
+                                      val parts = entry.split("|||")
+                                      val fText = parts.getOrElse(0) { "" }
+                                      val fSrc = parts.getOrElse(1) { "" }
+                                      Column(
+                                          Modifier
+                                              .fillMaxWidth()
+                                              .clip(RoundedCornerShape(12.dp))
+                                              .background(Gold.copy(alpha = 0.08f))
+                                              .padding(10.dp)
+                                      ) {
+                                          Text(fText, color = Ivory, fontSize = 14.sp, fontFamily = FontFamily.Serif)
+                                          Spacer(Modifier.height(4.dp))
+                                          Text(fSrc, color = Gold, fontSize = 11.sp)
+                                      }
+                                  }
+                              }
+                          }
+
+                          Spacer(Modifier.height(22.dp))
+
+                          // بطاقة مواقيت الصلاة والأذان
+                          Box(
+                              Modifier
+                                  .fillMaxWidth()
+                                  .clip(RoundedCornerShape(24.dp))
+                                  .background(Navy)
+                                  .border(BorderStroke(1.5.dp, Gold), RoundedCornerShape(24.dp))
+                                  .padding(20.dp)
+                          ) {
+                              Column(Modifier.fillMaxWidth()) {
+                                  Row(
+                                      Modifier.fillMaxWidth(),
+                                      horizontalArrangement = Arrangement.SpaceBetween,
+                                      verticalAlignment = Alignment.CenterVertically
+                                  ) {
+                                      Text(
+                                          "مواقيت الصلاة · ${city.name}",
+                                          color = Gold,
+                                          fontSize = 16.sp,
+                                          fontWeight = FontWeight.Bold
+                                      )
+                                      Text(
+                                          if (adhanOn) "الأذان: مفعّل 🔔" else "الأذان: متوقف 🔕",
+                                          color = Ivory.copy(alpha = 0.85f),
+                                          fontSize = 12.sp,
+                                          modifier = Modifier
+                                              .clip(RoundedCornerShape(10.dp))
+                                              .background(Gold.copy(alpha = 0.16f))
+                                              .clickable {
+                                                  val next = !adhanOn
+                                                  adhanOn = next
+                                                  Prefs.saveAdhanEnabled(ctx, next)
+                                                  PrayerCalculator.scheduleNextAdhan(ctx)
+                                                  Toast.makeText(
+                                                      ctx,
+                                                      if (next) "تم تفعيل تنبيهات الأذان" else "تم إيقاف تنبيهات الأذان",
+                                                      Toast.LENGTH_SHORT
+                                                  ).show()
+                                              }
+                                              .padding(horizontal = 10.dp, vertical = 6.dp)
+                                      )
+                                  }
+                                  Spacer(Modifier.height(12.dp))
+
+                                  prayerTimes.forEachIndexed { idx, p ->
+                                      val isNext = idx == nextPrayerIdx
+                                      Row(
+                                          Modifier
+                                              .fillMaxWidth()
+                                              .padding(vertical = 4.dp)
+                                              .clip(RoundedCornerShape(12.dp))
+                                              .background(if (isNext) Gold.copy(alpha = 0.18f) else Color.Transparent)
+                                              .padding(horizontal = 12.dp, vertical = 8.dp),
+                                          horizontalArrangement = Arrangement.SpaceBetween,
+                                          verticalAlignment = Alignment.CenterVertically
+                                      ) {
+                                          Text(
+                                              if (isNext) "${p.name} (القادمة)" else p.name,
+                                              color = if (isNext) Gold else Ivory,
+                                              fontSize = 15.sp,
+                                              fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal
+                                          )
+                                          Text(
+                                              p.formatted(),
+                                              color = if (isNext) Gold else Ivory,
+                                              fontSize = 15.sp,
+                                              fontWeight = FontWeight.Bold
+                                          )
+                                      }
+                                  }
+
+                                  Spacer(Modifier.height(10.dp))
+                                  OutlinedButton(
+                                      onClick = {
+                                          val nextCity = (cityIdx + 1) % PrayerCalculator.cities.size
+                                          cityIdx = nextCity
+                                          Prefs.saveCityIndex(ctx, nextCity)
+                                          PrayerCalculator.scheduleNextAdhan(ctx)
+                                      },
+                                      modifier = Modifier.fillMaxWidth().height(42.dp),
+                                      shape = RoundedCornerShape(12.dp),
+                                      border = BorderStroke(1.dp, Gold.copy(alpha = 0.6f)),
+                                      colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)
+                                  ) {
+                                      Text("تبديل المدينة (${city.name})", fontSize = 13.sp)
+                                  }
+                              }
+                          }
+
+                          Spacer(Modifier.height(22.dp))
+
+                          // عدّاد التسبيح المدمج
+                          Box(
+                              Modifier
+                                  .fillMaxWidth()
+                                  .clip(RoundedCornerShape(22.dp))
+                                  .background(Navy)
+                                  .border(BorderStroke(1.dp, Gold.copy(alpha = 0.7f)), RoundedCornerShape(22.dp))
+                                  .padding(18.dp)
+                          ) {
+                              Column(
+                                  Modifier.fillMaxWidth(),
+                                  horizontalAlignment = Alignment.CenterHorizontally
+                              ) {
+                                  Text("السبحة الإلكترونية", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                  Spacer(Modifier.height(8.dp))
+                                  Text("$tasbih", color = Ivory, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                                  Spacer(Modifier.height(10.dp))
+                                  Row(
+                                      Modifier.fillMaxWidth(),
+                                      horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                  ) {
+                                      Button(
+                                          onClick = {
+                                              haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                              val next = tasbih + 1
+                                              tasbih = next
+                                              Prefs.saveTasbih(ctx, next)
+                                          },
+                                          modifier = Modifier.weight(2f).height(48.dp),
+                                          shape = RoundedCornerShape(14.dp),
+                                          colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
+                                      ) {
+                                          Text("سبّح (+1)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                      }
+                                      OutlinedButton(
+                                          onClick = {
+                                              tasbih = 0
+                                              Prefs.saveTasbih(ctx, 0)
+                                          },
+                                          modifier = Modifier.weight(1f).height(48.dp),
+                                          shape = RoundedCornerShape(14.dp),
+                                          border = BorderStroke(1.dp, Gold),
+                                          colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)
+                                      ) {
+                                          Text("تصفير", fontSize = 14.sp)
+                                      }
+                                  }
+                              }
+                          }
+
+                          Spacer(Modifier.height(22.dp))
+                          Text("ما الذي يظهر في الودجت؟", color = Ivory, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                          Spacer(Modifier.height(10.dp))
 
                           Category.values().forEach { cat ->
                               val on = cat.key in enabled
@@ -649,7 +1187,7 @@ jobs:
                               }
                           }
 
-                          Spacer(Modifier.height(24.dp))
+                          Spacer(Modifier.height(22.dp))
                           Button(
                               onClick = {
                                   val mgr = AppWidgetManager.getInstance(ctx)
@@ -897,7 +1435,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <string name="app_name">سكينة</string>
-              <string name="widget_desc">آية أو ذكر أو حديث أو حكمة على شاشتك الرئيسية</string>
+              <string name="widget_desc">آية أو ذكر أو حديث أو حكمة على شاشتك الرئيسية وشاشة القفل</string>
           </resources>
           SAKINA_EOF
           mkdir -p "$(dirname 'app/src/main/res/values/themes.xml')"
@@ -923,7 +1461,7 @@ jobs:
               android:initialLayout="@layout/widget_quote"
               android:previewLayout="@layout/widget_quote"
               android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen"
+              android:widgetCategory="home_screen|keyguard"
               android:description="@string/widget_desc" />
           SAKINA_EOF
           mkdir -p "$(dirname 'build.gradle.kts')"
@@ -962,8 +1500,8 @@ jobs:
       - name: Upload APK directly to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2
-          name: "سكينة - الإصدار 1.2"
+          tag_name: v1.5
+          name: "سكينة - الإصدار 1.5"
           files: app/build/outputs/apk/debug/app-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
