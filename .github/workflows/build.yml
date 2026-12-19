@@ -1,7 +1,10 @@
+
 name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,8 +27,8 @@ jobs:
                   applicationId = "com.sakina.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 2
-                  versionName = "1.1"
+                  versionCode = 3
+                  versionName = "1.2"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -346,6 +349,7 @@ jobs:
           import androidx.compose.foundation.layout.navigationBarsPadding
           import androidx.compose.foundation.layout.padding
           import androidx.compose.foundation.layout.statusBarsPadding
+          import androidx.compose.foundation.layout.width
           import androidx.compose.foundation.rememberScrollState
           import androidx.compose.foundation.shape.RoundedCornerShape
           import androidx.compose.foundation.verticalScroll
@@ -368,6 +372,7 @@ jobs:
           import androidx.compose.ui.platform.LocalContext
           import androidx.compose.ui.platform.LocalLayoutDirection
           import androidx.compose.ui.text.font.FontFamily
+          import androidx.compose.ui.text.font.FontStyle
           import androidx.compose.ui.text.font.FontWeight
           import androidx.compose.ui.text.style.TextAlign
           import androidx.compose.ui.unit.LayoutDirection
@@ -384,7 +389,161 @@ jobs:
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   QuoteWidget.scheduleNext(this)
-                  setContent { SakinaApp() }
+                  setContent {
+                      var showStart by remember { mutableStateOf(true) }
+                      if (showStart) {
+                          StartScreen(onStart = { showStart = false })
+                      } else {
+                          SakinaApp()
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun StartScreen(onStart: () -> Unit) {
+              CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                  Box(
+                      Modifier
+                          .fillMaxSize()
+                          .background(Brush.verticalGradient(listOf(Navy, Navy2)))
+                          .statusBarsPadding()
+                          .navigationBarsPadding()
+                          .padding(24.dp)
+                  ) {
+                      Column(
+                          Modifier.fillMaxSize(),
+                          horizontalAlignment = Alignment.CenterHorizontally,
+                          verticalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Spacer(Modifier.height(12.dp))
+
+                          // العنوان والوصف
+                          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                              Text(
+                                  "سكينة",
+                                  color = Gold,
+                                  fontSize = 48.sp,
+                                  fontFamily = FontFamily.Serif,
+                                  fontWeight = FontWeight.Bold
+                              )
+                              Spacer(Modifier.height(6.dp))
+                              Text(
+                                  "كلمة طيبة على شاشتك",
+                                  color = Ivory.copy(alpha = 0.8f),
+                                  fontSize = 15.sp
+                              )
+                              Spacer(Modifier.height(28.dp))
+
+                              // بطاقة شرح عمل التطبيق
+                              Box(
+                                  Modifier
+                                      .fillMaxWidth()
+                                      .clip(RoundedCornerShape(24.dp))
+                                      .background(Navy)
+                                      .border(BorderStroke(1.5.dp, Gold), RoundedCornerShape(24.dp))
+                                      .padding(22.dp)
+                              ) {
+                                  Column(
+                                      verticalArrangement = Arrangement.spacedBy(14.dp),
+                                      horizontalAlignment = Alignment.Start
+                                  ) {
+                                      Text(
+                                          "كيف يعمل التطبيق؟",
+                                          color = Gold,
+                                          fontSize = 18.sp,
+                                          fontWeight = FontWeight.Bold,
+                                          modifier = Modifier.fillMaxWidth(),
+                                          textAlign = TextAlign.Center
+                                      )
+                                      Text(
+                                          "• يعرض لك التطبيق آيات قرآنية قصيرة، وأذكاراً، وأحاديث، وحكماً على شاشتك الرئيسية.",
+                                          color = Ivory,
+                                          fontSize = 15.sp,
+                                          lineHeight = 24.sp
+                                      )
+                                      Text(
+                                          "• داخل التطبيق يتغير الاقتباس تلقائياً كل 30 ثانية.",
+                                          color = Ivory,
+                                          fontSize = 15.sp,
+                                          lineHeight = 24.sp
+                                      )
+                                      Text(
+                                          "• في الودجت على الشاشة الرئيسية يتغير تلقائياً عند فتح قفل الهاتف، أو بضغطة واحدة عليه.",
+                                          color = Ivory,
+                                          fontSize = 15.sp,
+                                          lineHeight = 24.sp
+                                      )
+                                  }
+                              }
+
+                              Spacer(Modifier.height(28.dp))
+
+                              Button(
+                                  onClick = onStart,
+                                  modifier = Modifier
+                                      .fillMaxWidth()
+                                      .height(54.dp),
+                                  shape = RoundedCornerShape(16.dp),
+                                  colors = ButtonDefaults.buttonColors(
+                                      containerColor = Gold,
+                                      contentColor = Navy
+                                  )
+                              ) {
+                                  Text(
+                                      "ابدأ الآن",
+                                      fontSize = 18.sp,
+                                      fontWeight = FontWeight.Bold
+                                  )
+                              }
+                          }
+
+                          // توقيع المصمم
+                          Column(
+                              horizontalAlignment = Alignment.CenterHorizontally,
+                              modifier = Modifier.padding(bottom = 12.dp)
+                          ) {
+                              Row(
+                                  verticalAlignment = Alignment.CenterVertically,
+                                  horizontalArrangement = Arrangement.Center
+                              ) {
+                                  Box(
+                                      Modifier
+                                          .width(32.dp)
+                                          .height(1.dp)
+                                          .background(Gold.copy(alpha = 0.6f))
+                                  )
+                                  Text(
+                                      "  ✦  ",
+                                      color = Gold,
+                                      fontSize = 14.sp
+                                  )
+                                  Box(
+                                      Modifier
+                                          .width(32.dp)
+                                          .height(1.dp)
+                                          .background(Gold.copy(alpha = 0.6f))
+                                  )
+                              }
+                              Spacer(Modifier.height(6.dp))
+                              Text(
+                                  "تصميم محمد عمر",
+                                  color = Gold,
+                                  fontSize = 15.sp,
+                                  fontFamily = FontFamily.Serif,
+                                  fontWeight = FontWeight.Bold
+                              )
+                              Spacer(Modifier.height(2.dp))
+                              Text(
+                                  "Mohammed Omar",
+                                  color = Ivory.copy(alpha = 0.55f),
+                                  fontSize = 12.sp,
+                                  fontFamily = FontFamily.Serif,
+                                  fontStyle = FontStyle.Italic
+                              )
+                          }
+                      }
+                  }
               }
           }
 
@@ -394,7 +553,6 @@ jobs:
               var enabled by remember { mutableStateOf(Prefs.enabled(ctx)) }
               var quote by remember { mutableStateOf(Quotes.next(ctx, enabled)) }
 
-              // يقلب تلقائياً كل 30 ثانية داخل التطبيق
               LaunchedEffect(enabled) {
                   while (true) {
                       delay(30_000L)
@@ -433,7 +591,6 @@ jobs:
                           )
                           Spacer(Modifier.height(28.dp))
 
-                          // Preview card
                           Box(
                               Modifier
                                   .fillMaxWidth()
@@ -802,7 +959,11 @@ jobs:
         with:
           gradle-version: 8.7
       - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK directly to Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: Sakina-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v1.2
+          name: "سكينة - الإصدار 1.2"
+          files: app/build/outputs/apk/debug/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
