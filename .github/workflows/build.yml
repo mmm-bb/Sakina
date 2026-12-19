@@ -1,0 +1,595 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create project files
+        run: |
+          mkdir -p "$(dirname 'app/build.gradle.kts')"
+          cat > 'app/build.gradle.kts' <<'SAKINA_EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.sakina.app"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.sakina.app"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              buildFeatures { compose = true }
+              composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.activity:activity-compose:1.9.2")
+              implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.foundation:foundation")
+              implementation("androidx.compose.material3:material3")
+          }
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/AndroidManifest.xml')"
+          cat > 'app/src/main/AndroidManifest.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.Sakina">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <receiver
+                      android:name=".QuoteWidget"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/quote_widget_info" />
+                  </receiver>
+              </application>
+          </manifest>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/java/com/sakina/app/Content.kt')"
+          cat > 'app/src/main/java/com/sakina/app/Content.kt' <<'SAKINA_EOF'
+          package com.sakina.app
+
+          import android.content.Context
+
+          enum class Category(val key: String, val title: String) {
+              AYAH("ayah", "آية"),
+              DHIKR("dhikr", "ذكر"),
+              HADITH("hadith", "حديث"),
+              HIKMA("hikma", "حكمة")
+          }
+
+          data class Quote(val category: Category, val text: String, val source: String)
+
+          object Quotes {
+              private fun q(c: Category, t: String, s: String) = Quote(c, t, s)
+
+              val all: List<Quote> = listOf(
+                  q(Category.AYAH, "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", "سورة الرعد · ٢٨"),
+                  q(Category.AYAH, "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا. إِنَّ مَعَ الْعُسْرِ يُسْرًا", "سورة الشرح · ٥-٦"),
+                  q(Category.AYAH, "وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ", "سورة الطلاق · ٣"),
+                  q(Category.AYAH, "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", "سورة البقرة · ٢٨٦"),
+                  q(Category.AYAH, "فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ", "سورة البقرة · ١٥٢"),
+                  q(Category.AYAH, "وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ", "سورة الضحى · ٥"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", "سورة البقرة · ١٥٣"),
+                  q(Category.AYAH, "وَقُل رَّبِّ زِدْنِي عِلْمًا", "سورة طه · ١١٤"),
+
+                  q(Category.DHIKR, "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ", "ذكر"),
+                  q(Category.DHIKR, "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "ذكر"),
+                  q(Category.DHIKR, "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْحَيَّ الْقَيُّومَ وَأَتُوبُ إِلَيْهِ", "استغفار"),
+                  q(Category.DHIKR, "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ", "صلاة على النبي ﷺ"),
+                  q(Category.DHIKR, "لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ", "ذكر"),
+                  q(Category.DHIKR, "حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ", "ذكر"),
+                  q(Category.DHIKR, "سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَٰهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ", "ذكر"),
+                  q(Category.DHIKR, "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "دعاء"),
+
+                  q(Category.HADITH, "«إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى»", "متفق عليه"),
+                  q(Category.HADITH, "«لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ»", "متفق عليه"),
+                  q(Category.HADITH, "«الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ»", "متفق عليه"),
+                  q(Category.HADITH, "«مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ»", "متفق عليه"),
+                  q(Category.HADITH, "«تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ»", "رواه الترمذي"),
+                  q(Category.HADITH, "«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»", "رواه البخاري"),
+                  q(Category.HADITH, "«الدِّينُ النَّصِيحَةُ»", "رواه مسلم"),
+                  q(Category.HADITH, "«كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَنِ: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ»", "متفق عليه"),
+
+                  q(Category.HIKMA, "قِيمَةُ كُلِّ امْرِئٍ مَا يُحْسِنُهُ", "من الحكم المأثورة"),
+                  q(Category.HIKMA, "مَنْ جَدَّ وَجَدَ، وَمَنْ زَرَعَ حَصَدَ", "من الحكم المأثورة"),
+                  q(Category.HIKMA, "مَنْ صَبَرَ ظَفِرَ", "من الحكم المأثورة"),
+                  q(Category.HIKMA, "مَا لَا يُدْرَكُ كُلُّهُ لَا يُتْرَكُ كُلُّهُ", "من الحكم المأثورة"),
+                  q(Category.HIKMA, "الْوَقْتُ كَالسَّيْفِ إِنْ لَمْ تَقْطَعْهُ قَطَعَكَ", "من الحكم المأثورة"),
+                  q(Category.HIKMA, "خَيْرُ الْكَلَامِ مَا قَلَّ وَدَلَّ", "من الحكم المأثورة"),
+                  q(Category.HIKMA, "رُبَّ كَلِمَةٍ قَالَتْ لِصَاحِبِهَا دَعْنِي", "من الحكم المأثورة")
+              )
+
+              fun random(enabled: Set<String>): Quote {
+                  val pool = all.filter { it.category.key in enabled }
+                  return (if (pool.isEmpty()) all else pool).random()
+              }
+          }
+
+          object Prefs {
+              private fun sp(c: Context) = c.getSharedPreferences("sakina", Context.MODE_PRIVATE)
+
+              fun enabled(c: Context): Set<String> =
+                  sp(c).getStringSet("enabled", null)?.toSet()
+                      ?: Category.values().map { it.key }.toSet()
+
+              fun save(c: Context, s: Set<String>) {
+                  sp(c).edit().putStringSet("enabled", s).apply()
+              }
+          }
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/java/com/sakina/app/MainActivity.kt')"
+          cat > 'app/src/main/java/com/sakina/app/MainActivity.kt' <<'SAKINA_EOF'
+          package com.sakina.app
+
+          import android.appwidget.AppWidgetManager
+          import android.content.ComponentName
+          import android.os.Bundle
+          import android.widget.Toast
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.compose.foundation.BorderStroke
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.layout.Arrangement
+          import androidx.compose.foundation.layout.Box
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.Row
+          import androidx.compose.foundation.layout.Spacer
+          import androidx.compose.foundation.layout.fillMaxSize
+          import androidx.compose.foundation.layout.fillMaxWidth
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.layout.navigationBarsPadding
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.foundation.layout.statusBarsPadding
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.Button
+          import androidx.compose.material3.ButtonDefaults
+          import androidx.compose.material3.OutlinedButton
+          import androidx.compose.material3.Text
+          import androidx.compose.runtime.Composable
+          import androidx.compose.runtime.CompositionLocalProvider
+          import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.mutableStateOf
+          import androidx.compose.runtime.remember
+          import androidx.compose.runtime.setValue
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.platform.LocalLayoutDirection
+          import androidx.compose.ui.text.font.FontFamily
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.style.TextAlign
+          import androidx.compose.ui.unit.LayoutDirection
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+
+          private val Navy = Color(0xFF0B1A2E)
+          private val Navy2 = Color(0xFF13294A)
+          private val Gold = Color(0xFFC9A24B)
+          private val Ivory = Color(0xFFF3EBD8)
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContent { SakinaApp() }
+              }
+          }
+
+          @Composable
+          fun SakinaApp() {
+              val ctx = LocalContext.current
+              var enabled by remember { mutableStateOf(Prefs.enabled(ctx)) }
+              var quote by remember { mutableStateOf(Quotes.random(enabled)) }
+
+              CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                  Box(
+                      Modifier
+                          .fillMaxSize()
+                          .background(Brush.verticalGradient(listOf(Navy, Navy2)))
+                  ) {
+                      Column(
+                          Modifier
+                              .fillMaxSize()
+                              .verticalScroll(rememberScrollState())
+                              .statusBarsPadding()
+                              .navigationBarsPadding()
+                              .padding(24.dp),
+                          horizontalAlignment = Alignment.CenterHorizontally
+                      ) {
+                          Spacer(Modifier.height(24.dp))
+                          Text(
+                              "سكينة",
+                              color = Gold,
+                              fontSize = 40.sp,
+                              fontFamily = FontFamily.Serif,
+                              fontWeight = FontWeight.Bold
+                          )
+                          Spacer(Modifier.height(4.dp))
+                          Text(
+                              "كلمة طيبة على شاشتك",
+                              color = Ivory.copy(alpha = 0.7f),
+                              fontSize = 14.sp
+                          )
+                          Spacer(Modifier.height(28.dp))
+
+                          // Preview card
+                          Box(
+                              Modifier
+                                  .fillMaxWidth()
+                                  .clip(RoundedCornerShape(26.dp))
+                                  .background(Navy)
+                                  .border(BorderStroke(1.5.dp, Gold), RoundedCornerShape(26.dp))
+                                  .padding(26.dp),
+                              contentAlignment = Alignment.Center
+                          ) {
+                              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                  Text(quote.category.title, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                  Spacer(Modifier.height(12.dp))
+                                  Text(
+                                      quote.text,
+                                      color = Ivory,
+                                      fontSize = 24.sp,
+                                      lineHeight = 40.sp,
+                                      fontFamily = FontFamily.Serif,
+                                      textAlign = TextAlign.Center
+                                  )
+                                  Spacer(Modifier.height(12.dp))
+                                  Text(quote.source, color = Gold, fontSize = 13.sp)
+                              }
+                          }
+
+                          Spacer(Modifier.height(28.dp))
+                          Text("ما الذي يظهر في الودجت؟", color = Ivory, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                          Spacer(Modifier.height(12.dp))
+
+                          Category.values().forEach { cat ->
+                              val on = cat.key in enabled
+                              Row(
+                                  Modifier
+                                      .fillMaxWidth()
+                                      .padding(vertical = 5.dp)
+                                      .clip(RoundedCornerShape(16.dp))
+                                      .background(if (on) Gold.copy(alpha = 0.14f) else Color.Transparent)
+                                      .border(
+                                          BorderStroke(1.dp, if (on) Gold else Gold.copy(alpha = 0.3f)),
+                                          RoundedCornerShape(16.dp)
+                                      )
+                                      .clickable {
+                                          val next = if (on) enabled - cat.key else enabled + cat.key
+                                          if (next.isNotEmpty()) {
+                                              enabled = next
+                                              Prefs.save(ctx, next)
+                                              QuoteWidget.refreshAll(ctx)
+                                          }
+                                      }
+                                      .padding(horizontal = 18.dp, vertical = 14.dp),
+                                  horizontalArrangement = Arrangement.SpaceBetween,
+                                  verticalAlignment = Alignment.CenterVertically
+                              ) {
+                                  Text(cat.title, color = Ivory, fontSize = 18.sp, fontFamily = FontFamily.Serif)
+                                  Text(if (on) "✓" else "", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                              }
+                          }
+
+                          Spacer(Modifier.height(24.dp))
+                          Button(
+                              onClick = {
+                                  val mgr = AppWidgetManager.getInstance(ctx)
+                                  if (mgr.isRequestPinAppWidgetSupported) {
+                                      mgr.requestPinAppWidget(ComponentName(ctx, QuoteWidget::class.java), null, null)
+                                  } else {
+                                      Toast.makeText(
+                                          ctx,
+                                          "اضغط مطولاً على الشاشة الرئيسية ← الودجت ← سكينة",
+                                          Toast.LENGTH_LONG
+                                      ).show()
+                                  }
+                              },
+                              modifier = Modifier.fillMaxWidth().height(54.dp),
+                              shape = RoundedCornerShape(16.dp),
+                              colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
+                          ) {
+                              Text("أضف الودجت إلى الشاشة الرئيسية", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                          }
+                          Spacer(Modifier.height(10.dp))
+                          OutlinedButton(
+                              onClick = { quote = Quotes.random(enabled) },
+                              modifier = Modifier.fillMaxWidth().height(54.dp),
+                              shape = RoundedCornerShape(16.dp),
+                              border = BorderStroke(1.dp, Gold),
+                              colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)
+                          ) {
+                              Text("اقتباس آخر", fontSize = 16.sp)
+                          }
+                          Spacer(Modifier.height(16.dp))
+                          Text(
+                              "اضغط على الودجت في الشاشة الرئيسية لتغيير الاقتباس.",
+                              color = Ivory.copy(alpha = 0.6f),
+                              fontSize = 12.sp,
+                              textAlign = TextAlign.Center
+                          )
+                      }
+                  }
+              }
+          }
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/java/com/sakina/app/QuoteWidget.kt')"
+          cat > 'app/src/main/java/com/sakina/app/QuoteWidget.kt' <<'SAKINA_EOF'
+          package com.sakina.app
+
+          import android.app.PendingIntent
+          import android.appwidget.AppWidgetManager
+          import android.appwidget.AppWidgetProvider
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.widget.RemoteViews
+
+          class QuoteWidget : AppWidgetProvider() {
+
+              override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+                  ids.forEach { update(context, manager, it) }
+              }
+
+              override fun onReceive(context: Context, intent: Intent) {
+                  super.onReceive(context, intent)
+                  if (intent.action == ACTION_NEXT) refreshAll(context)
+              }
+
+              companion object {
+                  const val ACTION_NEXT = "com.sakina.app.NEXT_QUOTE"
+
+                  fun refreshAll(context: Context) {
+                      val manager = AppWidgetManager.getInstance(context)
+                      val ids = manager.getAppWidgetIds(ComponentName(context, QuoteWidget::class.java))
+                      ids.forEach { update(context, manager, it) }
+                  }
+
+                  private fun update(context: Context, manager: AppWidgetManager, id: Int) {
+                      val quote = Quotes.random(Prefs.enabled(context))
+                      val views = RemoteViews(context.packageName, R.layout.widget_quote)
+                      views.setTextViewText(R.id.label, quote.category.title)
+                      views.setTextViewText(R.id.quote, quote.text)
+                      views.setTextViewText(R.id.source, quote.source)
+
+                      val intent = Intent(context, QuoteWidget::class.java).setAction(ACTION_NEXT)
+                      val pending = PendingIntent.getBroadcast(
+                          context, 0, intent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      views.setOnClickPendingIntent(R.id.root, pending)
+                      manager.updateAppWidget(id, views)
+                  }
+              }
+          }
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_launcher_foreground.xml')"
+          cat > 'app/src/main/res/drawable/ic_launcher_foreground.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:pathData="M36,36 L72,36 L72,72 L36,72 Z"
+                  android:strokeColor="#C9A24B"
+                  android:strokeWidth="2.2" />
+              <path
+                  android:pathData="M54,28.5 L79.5,54 L54,79.5 L28.5,54 Z"
+                  android:strokeColor="#C9A24B"
+                  android:strokeWidth="2.2" />
+              <path
+                  android:pathData="M54,47 L61,54 L54,61 L47,54 Z"
+                  android:fillColor="#C9A24B" />
+          </vector>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/widget_bg.xml')"
+          cat > 'app/src/main/res/drawable/widget_bg.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient
+                          android:angle="270"
+                          android:endColor="#13294A"
+                          android:startColor="#0B1A2E" />
+                      <corners android:radius="26dp" />
+                      <stroke
+                          android:width="1.5dp"
+                          android:color="#C9A24B" />
+                  </shape>
+              </item>
+              <item
+                  android:bottom="6dp"
+                  android:left="6dp"
+                  android:right="6dp"
+                  android:top="6dp">
+                  <shape android:shape="rectangle">
+                      <corners android:radius="20dp" />
+                      <stroke
+                          android:width="0.7dp"
+                          android:color="#66C9A24B" />
+                  </shape>
+              </item>
+          </layer-list>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/layout/widget_quote.xml')"
+          cat > 'app/src/main/res/layout/widget_quote.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@drawable/widget_bg"
+              android:gravity="center"
+              android:layoutDirection="rtl"
+              android:orientation="vertical"
+              android:padding="20dp">
+
+              <TextView
+                  android:id="@+id/label"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center"
+                  android:text="آية"
+                  android:textColor="@color/gold"
+                  android:textSize="12sp"
+                  android:textStyle="bold" />
+
+              <TextView
+                  android:id="@+id/quote"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_marginTop="6dp"
+                  android:layout_marginBottom="6dp"
+                  android:layout_weight="1"
+                  android:autoSizeMaxTextSize="24sp"
+                  android:autoSizeMinTextSize="12sp"
+                  android:autoSizeStepGranularity="1sp"
+                  android:autoSizeTextType="uniform"
+                  android:fontFamily="serif"
+                  android:gravity="center"
+                  android:text="أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ"
+                  android:textColor="@color/ivory" />
+
+              <TextView
+                  android:id="@+id/source"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center"
+                  android:text="سورة الرعد · ٢٨"
+                  android:textColor="@color/gold"
+                  android:textSize="12sp" />
+          </LinearLayout>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml')"
+          cat > 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/navy" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/values/colors.xml')"
+          cat > 'app/src/main/res/values/colors.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="navy">#0B1A2E</color>
+              <color name="navy2">#13294A</color>
+              <color name="gold">#C9A24B</color>
+              <color name="ivory">#F3EBD8</color>
+          </resources>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/values/strings.xml')"
+          cat > 'app/src/main/res/values/strings.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">سكينة</string>
+              <string name="widget_desc">آية أو ذكر أو حديث أو حكمة على شاشتك الرئيسية</string>
+          </resources>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/values/themes.xml')"
+          cat > 'app/src/main/res/values/themes.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.Sakina" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">@color/navy</item>
+                  <item name="android:statusBarColor">@color/navy</item>
+                  <item name="android:navigationBarColor">@color/navy2</item>
+              </style>
+          </resources>
+          SAKINA_EOF
+          mkdir -p "$(dirname 'app/src/main/res/xml/quote_widget_info.xml')"
+          cat > 'app/src/main/res/xml/quote_widget_info.xml' <<'SAKINA_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="110dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="2"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/widget_quote"
+              android:previewLayout="@layout/widget_quote"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"
+              android:description="@string/widget_desc" />
+          SAKINA_EOF
+          mkdir -p "$(dirname 'build.gradle.kts')"
+          cat > 'build.gradle.kts' <<'SAKINA_EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          SAKINA_EOF
+          mkdir -p "$(dirname 'gradle.properties')"
+          cat > 'gradle.properties' <<'SAKINA_EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          SAKINA_EOF
+          mkdir -p "$(dirname 'settings.gradle.kts')"
+          cat > 'settings.gradle.kts' <<'SAKINA_EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "Sakina"
+          include(":app")
+          SAKINA_EOF
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sakina-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
