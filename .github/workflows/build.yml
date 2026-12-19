@@ -30,8 +30,8 @@ jobs:
                   applicationId = "com.sakina.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 9
-                  versionName = "1.8"
+                  versionCode = 10
+                  versionName = "1.9"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -136,7 +136,7 @@ jobs:
 
           object UpdateManager {
               private const val REPO_API = "https://api.github.com/repos/mmm-bb/Sakina/releases/latest"
-              private const val CURRENT_VERSION = "1.8"
+              private const val CURRENT_VERSION = "1.9"
 
               suspend fun checkForUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
                   try {
@@ -676,10 +676,86 @@ jobs:
                   PrayerCalculator.scheduleNextAdhan(this)
                   setContent {
                       var theme by remember { mutableStateOf(SakinaThemes.current(this)) }
-                      SakinaMainScaffold(theme = theme, onThemeChange = {
-                          theme = it
-                          QuoteWidget.refreshAll(this)
-                      })
+                      var showSplash by remember { mutableStateOf(true) }
+
+                      LaunchedEffect(Unit) {
+                          delay(2200L)
+                          showSplash = false
+                      }
+
+                      if (showSplash) {
+                          SplashScreen(theme)
+                      } else {
+                          SakinaMainScaffold(theme = theme, onThemeChange = {
+                              theme = it
+                              QuoteWidget.refreshAll(this)
+                          })
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun SplashScreen(theme: SakinaTheme) {
+              CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                  Box(
+                      Modifier
+                          .fillMaxSize()
+                          .background(Brush.verticalGradient(listOf(theme.bg1Color, theme.bg2Color)))
+                          .statusBarsPadding()
+                          .navigationBarsPadding()
+                          .padding(28.dp)
+                  ) {
+                      Column(
+                          Modifier.align(Alignment.Center),
+                          horizontalAlignment = Alignment.CenterHorizontally
+                      ) {
+                          Box(
+                              Modifier
+                                  .size(84.dp)
+                                  .clip(RoundedCornerShape(24.dp))
+                                  .background(theme.cardColor)
+                                  .border(BorderStroke(1.5.dp, theme.accentColor), RoundedCornerShape(24.dp)),
+                              contentAlignment = Alignment.Center
+                          ) {
+                              Text("۞", color = theme.accentColor, fontSize = 42.sp)
+                          }
+                          Spacer(Modifier.height(18.dp))
+                          Text(
+                              "سكينة",
+                              color = theme.accentColor,
+                              fontSize = 42.sp,
+                              fontFamily = FontFamily.Serif,
+                              fontWeight = FontWeight.Bold
+                          )
+                          Spacer(Modifier.height(8.dp))
+                          Text(
+                              "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
+                              color = theme.textColor.copy(alpha = 0.85f),
+                              fontSize = 16.sp,
+                              fontFamily = FontFamily.Serif
+                          )
+                      }
+
+                      Column(
+                          Modifier
+                              .align(Alignment.BottomCenter)
+                              .padding(bottom = 16.dp),
+                          horizontalAlignment = Alignment.CenterHorizontally
+                      ) {
+                          Text(
+                              "إعداد وتصميم: محمد عمر",
+                              color = theme.accentColor,
+                              fontSize = 15.sp,
+                              fontWeight = FontWeight.Bold
+                          )
+                          Spacer(Modifier.height(4.dp))
+                          Text(
+                              "الإصدار 1.9",
+                              color = theme.textColor.copy(alpha = 0.6f),
+                              fontSize = 12.sp
+                          )
+                      }
                   }
               }
           }
@@ -768,10 +844,10 @@ jobs:
                           modifier = Modifier.weight(1f).fillMaxWidth()
                       ) { page ->
                           when (page) {
-                              0 -> ThemesAndHomePage(theme, onThemeChange)
+                              0 -> HomePage(theme)
                               1 -> QuranAndAdhkarPage(theme)
                               2 -> PrayerTimesPage(theme)
-                              3 -> SettingsPage(theme)
+                              3 -> SettingsPage(theme, onThemeChange)
                           }
                       }
 
@@ -786,7 +862,7 @@ jobs:
                           horizontalArrangement = Arrangement.SpaceEvenly
                       ) {
                           val tabs = listOf(
-                              0 to "الثيمات",
+                              0 to "الرئيسية",
                               1 to "القرآن والأذكار",
                               2 to "المواقيت",
                               3 to "الإعدادات"
@@ -817,13 +893,11 @@ jobs:
           }
 
           @Composable
-          fun ThemesAndHomePage(theme: SakinaTheme, onThemeChange: (SakinaTheme) -> Unit) {
+          fun HomePage(theme: SakinaTheme) {
               val ctx = LocalContext.current
               var enabled by remember { mutableStateOf(Prefs.enabled(ctx)) }
               var quote by remember { mutableStateOf(Quotes.next(ctx, enabled)) }
               var favorites by remember { mutableStateOf(Prefs.favorites(ctx)) }
-              var customBg by remember { mutableStateOf(theme.bg1) }
-              var customAccent by remember { mutableStateOf(theme.accent) }
               val fontScale = Prefs.fontScale(ctx)
 
               LaunchedEffect(enabled) {
@@ -839,11 +913,11 @@ jobs:
                       .fillMaxSize()
                       .verticalScroll(rememberScrollState())
                       .padding(20.dp),
-                  horizontalAlignment = Alignment.CenterHorizontally
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.Center
               ) {
-                  Text("سكينة", color = theme.accentColor, fontSize = 36.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-                  Text("الإصدار 1.8 · تصميم محمد عمر", color = theme.textColor.copy(alpha = 0.6f), fontSize = 11.sp)
-                  Spacer(Modifier.height(16.dp))
+                  Text("سكينة", color = theme.accentColor, fontSize = 38.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                  Spacer(Modifier.height(24.dp))
 
                   Box(
                       Modifier
@@ -851,26 +925,26 @@ jobs:
                           .clip(RoundedCornerShape(24.dp))
                           .background(theme.cardColor)
                           .border(BorderStroke(1.2.dp, theme.accentColor.copy(alpha = 0.5f)), RoundedCornerShape(24.dp))
-                          .padding(22.dp),
+                          .padding(24.dp),
                       contentAlignment = Alignment.Center
                   ) {
                       Column(horizontalAlignment = Alignment.CenterHorizontally) {
                           Text(quote.category.title, color = theme.accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                          Spacer(Modifier.height(10.dp))
+                          Spacer(Modifier.height(12.dp))
                           Text(
                               quote.text,
                               color = theme.textColor,
-                              fontSize = (20f * fontScale).sp,
-                              lineHeight = (36f * fontScale).sp,
+                              fontSize = (21f * fontScale).sp,
+                              lineHeight = (38f * fontScale).sp,
                               fontFamily = FontFamily.Serif,
                               textAlign = TextAlign.Center
                           )
-                          Spacer(Modifier.height(10.dp))
+                          Spacer(Modifier.height(12.dp))
                           Text(quote.source, color = theme.accentColor, fontSize = 12.sp)
                       }
                   }
 
-                  Spacer(Modifier.height(10.dp))
+                  Spacer(Modifier.height(14.dp))
                   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                       OutlinedButton(
                           onClick = {
@@ -878,7 +952,7 @@ jobs:
                               cb.setPrimaryClip(ClipData.newPlainText("سكينة", "${quote.text}\n— (${quote.source})"))
                               Toast.makeText(ctx, "تم النسخ", Toast.LENGTH_SHORT).show()
                           },
-                          modifier = Modifier.weight(1f).height(44.dp),
+                          modifier = Modifier.weight(1f).height(46.dp),
                           shape = RoundedCornerShape(12.dp),
                           border = BorderStroke(1.dp, theme.accentColor.copy(alpha = 0.6f)),
                           colors = ButtonDefaults.outlinedButtonColors(contentColor = theme.accentColor)
@@ -889,7 +963,7 @@ jobs:
                               favorites = Prefs.toggleFavorite(ctx, quote)
                               Toast.makeText(ctx, if ("${quote.text}|||${quote.source}" in favorites) "أُضيف للمفضلة" else "أُزيل من المفضلة", Toast.LENGTH_SHORT).show()
                           },
-                          modifier = Modifier.weight(1f).height(44.dp),
+                          modifier = Modifier.weight(1f).height(46.dp),
                           shape = RoundedCornerShape(12.dp),
                           border = BorderStroke(1.dp, theme.accentColor.copy(alpha = 0.6f)),
                           colors = ButtonDefaults.outlinedButtonColors(
@@ -906,13 +980,13 @@ jobs:
                               }
                               ctx.startActivity(Intent.createChooser(intent, "مشاركة عبر"))
                           },
-                          modifier = Modifier.weight(1f).height(44.dp),
+                          modifier = Modifier.weight(1f).height(46.dp),
                           shape = RoundedCornerShape(12.dp),
                           colors = ButtonDefaults.buttonColors(containerColor = theme.accentColor, contentColor = theme.bg1Color)
                       ) { Text("مشاركة", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                   }
 
-                  Spacer(Modifier.height(10.dp))
+                  Spacer(Modifier.height(14.dp))
                   Button(
                       onClick = {
                           val mgr = AppWidgetManager.getInstance(ctx)
@@ -922,74 +996,11 @@ jobs:
                               Toast.makeText(ctx, "اضغط مطولاً على الشاشة الرئيسية ← الودجت ← سكينة", Toast.LENGTH_LONG).show()
                           }
                       },
-                      modifier = Modifier.fillMaxWidth().height(46.dp),
+                      modifier = Modifier.fillMaxWidth().height(48.dp),
                       shape = RoundedCornerShape(14.dp),
                       colors = ButtonDefaults.buttonColors(containerColor = theme.cardColor, contentColor = theme.accentColor),
                       border = BorderStroke(1.dp, theme.accentColor.copy(alpha = 0.6f))
                   ) { Text("إضافة الودجت للشاشة الرئيسية / القفل", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-
-                  Spacer(Modifier.height(20.dp))
-                  Text("ثيمات التطبيق والودجت", color = theme.textColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-                  Spacer(Modifier.height(10.dp))
-
-                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                      SakinaThemes.presets.chunked(2).forEach { rowItems ->
-                          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                              rowItems.forEach { preset ->
-                                  val sel = theme.id == preset.id
-                                  Row(
-                                      Modifier
-                                          .weight(1f)
-                                          .clip(RoundedCornerShape(14.dp))
-                                          .background(preset.cardColor)
-                                          .border(BorderStroke(if (sel) 2.5.dp else 1.dp, preset.accentColor), RoundedCornerShape(14.dp))
-                                          .clickable {
-                                              Prefs.saveThemeId(ctx, preset.id)
-                                              customBg = preset.bg1
-                                              customAccent = preset.accent
-                                              onThemeChange(preset)
-                                          }
-                                          .padding(12.dp),
-                                      verticalAlignment = Alignment.CenterVertically,
-                                      horizontalArrangement = Arrangement.Center
-                                  ) {
-                                      Box(Modifier.size(14.dp).clip(CircleShape).background(preset.accentColor))
-                                      Spacer(Modifier.width(8.dp))
-                                      Text(preset.name, color = preset.textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                  }
-                              }
-                          }
-                      }
-                  }
-
-                  Spacer(Modifier.height(14.dp))
-                  Text("دمج ألوان مخصصة:", color = theme.textColor.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
-                  Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                      SakinaThemes.customBgChoices.forEach { col ->
-                          Box(
-                              Modifier.size(30.dp).clip(CircleShape).background(Color(col))
-                                  .border(BorderStroke(if (customBg == col) 2.5.dp else 1.dp, theme.accentColor), CircleShape)
-                                  .clickable {
-                                      customBg = col
-                                      Prefs.saveCustomColors(ctx, col, customAccent)
-                                      onThemeChange(SakinaThemes.current(ctx))
-                                  }
-                          )
-                      }
-                  }
-                  Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                      SakinaThemes.customAccentChoices.forEach { col ->
-                          Box(
-                              Modifier.size(30.dp).clip(CircleShape).background(Color(col))
-                                  .border(BorderStroke(if (customAccent == col) 2.5.dp else 1.dp, theme.textColor), CircleShape)
-                                  .clickable {
-                                      customAccent = col
-                                      Prefs.saveCustomColors(ctx, customBg, col)
-                                      onThemeChange(SakinaThemes.current(ctx))
-                                  }
-                          )
-                      }
-                  }
               }
           }
 
@@ -1354,13 +1365,15 @@ jobs:
           }
 
           @Composable
-          fun SettingsPage(theme: SakinaTheme) {
+          fun SettingsPage(theme: SakinaTheme, onThemeChange: (SakinaTheme) -> Unit) {
               val ctx = LocalContext.current
               val haptics = LocalHapticFeedback.current
               var tasbih by remember { mutableIntStateOf(Prefs.tasbihCount(ctx)) }
               var target by remember { mutableIntStateOf(Prefs.tasbihTarget(ctx)) }
               var enabled by remember { mutableStateOf(Prefs.enabled(ctx)) }
               var fontScale by remember { mutableStateOf(Prefs.fontScale(ctx)) }
+              var customBg by remember { mutableStateOf(theme.bg1) }
+              var customAccent by remember { mutableStateOf(theme.accent) }
               val favorites = remember { Prefs.favorites(ctx) }
 
               Column(
@@ -1370,7 +1383,7 @@ jobs:
                       .padding(20.dp),
                   horizontalAlignment = Alignment.CenterHorizontally
               ) {
-                  Text("الإعدادات والمسبحة", color = theme.accentColor, fontSize = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                  Text("الإعدادات", color = theme.accentColor, fontSize = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
                   Spacer(Modifier.height(14.dp))
 
                   Box(
@@ -1418,6 +1431,69 @@ jobs:
                                   colors = ButtonDefaults.outlinedButtonColors(contentColor = theme.accentColor)
                               ) { Text("تصفير", fontSize = 13.sp) }
                           }
+                      }
+                  }
+
+                  Spacer(Modifier.height(20.dp))
+                  Text("ثيمات التطبيق والودجت", color = theme.textColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+                  Spacer(Modifier.height(10.dp))
+
+                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                      SakinaThemes.presets.chunked(2).forEach { rowItems ->
+                          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              rowItems.forEach { preset ->
+                                  val sel = theme.id == preset.id
+                                  Row(
+                                      Modifier
+                                          .weight(1f)
+                                          .clip(RoundedCornerShape(14.dp))
+                                          .background(preset.cardColor)
+                                          .border(BorderStroke(if (sel) 2.5.dp else 1.dp, preset.accentColor), RoundedCornerShape(14.dp))
+                                          .clickable {
+                                              Prefs.saveThemeId(ctx, preset.id)
+                                              customBg = preset.bg1
+                                              customAccent = preset.accent
+                                              onThemeChange(preset)
+                                          }
+                                          .padding(12.dp),
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.Center
+                                  ) {
+                                      Box(Modifier.size(14.dp).clip(CircleShape).background(preset.accentColor))
+                                      Spacer(Modifier.width(8.dp))
+                                      Text(preset.name, color = preset.textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                  }
+                              }
+                          }
+                      }
+                  }
+
+                  Spacer(Modifier.height(14.dp))
+                  Text("دمج ألوان مخصصة:", color = theme.textColor.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
+                  Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                      SakinaThemes.customBgChoices.forEach { col ->
+                          Box(
+                              Modifier.size(30.dp).clip(CircleShape).background(Color(col))
+                                  .border(BorderStroke(if (customBg == col) 2.5.dp else 1.dp, theme.accentColor), CircleShape)
+                                  .clickable {
+                                      customBg = col
+                                      Prefs.saveCustomColors(ctx, col, customAccent)
+                                      onThemeChange(SakinaThemes.current(ctx))
+                                  }
+                          )
+                      }
+                  }
+                  Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                      SakinaThemes.customAccentChoices.forEach { col ->
+                          Box(
+                              Modifier.size(30.dp).clip(CircleShape).background(Color(col))
+                                  .border(BorderStroke(if (customAccent == col) 2.5.dp else 1.dp, theme.textColor), CircleShape)
+                                  .clickable {
+                                      customAccent = col
+                                      Prefs.saveCustomColors(ctx, customBg, col)
+                                      onThemeChange(SakinaThemes.current(ctx))
+                                  }
+                          )
                       }
                   }
 
@@ -1486,6 +1562,13 @@ jobs:
                           }
                       }
                   }
+
+                  Spacer(Modifier.height(24.dp))
+                  HorizontalDivider(color = theme.accentColor.copy(alpha = 0.25f))
+                  Spacer(Modifier.height(12.dp))
+                  Text("سكينة · الإصدار 1.9", color = theme.accentColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                  Text("إعداد وتصميم محمد عمر", color = theme.textColor.copy(alpha = 0.7f), fontSize = 12.sp)
+                  Spacer(Modifier.height(8.dp))
               }
           }
           SAKINA_EOF
@@ -1682,8 +1765,8 @@ jobs:
       - name: Upload APK directly to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.8
-          name: "سكينة - الإصدار 1.8"
+          tag_name: v1.9
+          name: "سكينة - الإصدار 1.9"
           files: app/build/outputs/apk/debug/app-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
