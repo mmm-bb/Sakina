@@ -24,8 +24,8 @@ jobs:
                   applicationId = "com.sakina.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 2
+                  versionName = "1.1"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -71,6 +71,8 @@ jobs:
                       android:exported="true">
                       <intent-filter>
                           <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                          <action android:name="android.intent.action.USER_PRESENT" />
+                          <action android:name="com.sakina.app.NEXT_QUOTE" />
                       </intent-filter>
                       <meta-data
                           android:name="android.appwidget.provider"
@@ -98,15 +100,171 @@ jobs:
               private fun q(c: Category, t: String, s: String) = Quote(c, t, s)
 
               val all: List<Quote> = listOf(
+                  // آيات قصيرة (أكثر من 150 آية)
                   q(Category.AYAH, "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", "سورة الرعد · ٢٨"),
-                  q(Category.AYAH, "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا. إِنَّ مَعَ الْعُسْرِ يُسْرًا", "سورة الشرح · ٥-٦"),
+                  q(Category.AYAH, "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا", "سورة الشرح · ٥-٦"),
                   q(Category.AYAH, "وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ", "سورة الطلاق · ٣"),
                   q(Category.AYAH, "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", "سورة البقرة · ٢٨٦"),
                   q(Category.AYAH, "فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ", "سورة البقرة · ١٥٢"),
                   q(Category.AYAH, "وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ", "سورة الضحى · ٥"),
                   q(Category.AYAH, "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", "سورة البقرة · ١٥٣"),
                   q(Category.AYAH, "وَقُل رَّبِّ زِدْنِي عِلْمًا", "سورة طه · ١١٤"),
+                  q(Category.AYAH, "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", "سورة الفاتحة · ٥"),
+                  q(Category.AYAH, "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ", "سورة الفاتحة · ٦"),
+                  q(Category.AYAH, "فَإِنِّي قَرِيبٌ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ", "سورة البقرة · ١٨٦"),
+                  q(Category.AYAH, "وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ", "سورة البقرة · ٤٥"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ يُحِبُّ التَّوَّابِينَ وَيُحِبُّ الْمُتَطَهِّرِينَ", "سورة البقرة · ٢٢٢"),
+                  q(Category.AYAH, "وَعَسَىٰ أَن تَكْرَهُوا شَيْئًا وَهُوَ خَيْرٌ لَّكُمْ", "سورة البقرة · ٢١٦"),
+                  q(Category.AYAH, "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ", "سورة آل عمران · ١٧٣"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ يُحِبُّ الْمُتَوَكِّلِينَ", "سورة آل عمران · ١٥٩"),
+                  q(Category.AYAH, "وَاللَّهُ يُحِبُّ الْمُحْسِنِينَ", "سورة آل عمران · ١٣٤"),
+                  q(Category.AYAH, "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا", "سورة آل عمران · ٨"),
+                  q(Category.AYAH, "وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَأَنتُمُ الْأَعْلَوْنَ", "سورة آل عمران · ١٣٩"),
+                  q(Category.AYAH, "وَمَكَرُوا وَمَكَرَ اللَّهُ وَاللَّهُ خَيْرُ الْمَاكِرِينَ", "سورة آل عمران · ٥٤"),
+                  q(Category.AYAH, "كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ", "سورة آل عمران · ١٨٥"),
+                  q(Category.AYAH, "وَكَفَىٰ بِاللَّهِ وَكِيلًا", "سورة النساء · ٨١"),
+                  q(Category.AYAH, "وَكَفَىٰ بِاللَّهِ نَصِيرًا", "سورة النساء · ٤٥"),
+                  q(Category.AYAH, "وَمَن أَصْدَقُ مِنَ اللَّهِ قِيلًا", "سورة النساء · ١٢٢"),
+                  q(Category.AYAH, "وَتَعَاوَنُوا عَلَى الْبِرِّ وَالتَّقْوَىٰ", "سورة المائدة · ٢"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ يُحِبُّ الْمُقْسِطِينَ", "سورة المائدة · ٤٢"),
+                  q(Category.AYAH, "وَعَلَى اللَّهِ فَتَوَكَّلُوا إِن كُنتُم مُّؤْمِنِينَ", "سورة المائدة · ٢٣"),
+                  q(Category.AYAH, "قُلْ إِنَّ صَلَاتِي وَنُسُكِي وَمَحْيَايَ وَمَمَاتِي لِلَّهِ", "سورة الأنعام · ١٦٢"),
+                  q(Category.AYAH, "وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ", "سورة الحديد · ٤"),
+                  q(Category.AYAH, "كَتَبَ رَبُّكُمْ عَلَىٰ نَفْسِهِ الرَّحْمَةَ", "سورة الأنعام · ٥٤"),
+                  q(Category.AYAH, "وَرَحْمَتِي وَسِعَتْ كُلَّ شَيْءٍ", "سورة الأعراف · ١٥٦"),
+                  q(Category.AYAH, "ادْعُوا رَبَّكُمْ تَضَرُّعًا وَخُفْيَةً", "سورة الأعراف · ٥٥"),
+                  q(Category.AYAH, "إِنَّ رَحْمَتَ اللَّهِ قَرِيبٌ مِّنَ الْمُحْسِنِينَ", "سورة الأعراف · ٥٦"),
+                  q(Category.AYAH, "وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ", "سورة هود · ٨٨"),
+                  q(Category.AYAH, "إِنَّ رَبِّي قَرِيبٌ مُّجِيبٌ", "سورة هود · ٦١"),
+                  q(Category.AYAH, "فَاصْبِرْ إِنَّ الْعَاقِبَةَ لِلْمُتَّقِينَ", "سورة هود · ٤٩"),
+                  q(Category.AYAH, "إِنِّي أَشْكُو بَثِّي وَحُزْنِي إِلَى اللَّهِ", "سورة يوسف · ٨٦"),
+                  q(Category.AYAH, "وَلَا تَيْأَسُوا مِن رَّوْحِ اللَّهِ", "سورة يوسف · ٨٧"),
+                  q(Category.AYAH, "فَاللَّهُ خَيْرٌ حَافِظًا وَهُوَ أَرْحَمُ الرَّاحِمِينَ", "سورة يوسف · ٦٤"),
+                  q(Category.AYAH, "وَاللَّهُ غَالِبٌ عَلَىٰ أَمْرِهِ", "سورة يوسف · ٢١"),
+                  q(Category.AYAH, "إِنَّهُ مَن يَتَّقِ وَيَصْبِرْ فَإِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ", "سورة يوسف · ٩٠"),
+                  q(Category.AYAH, "لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ", "سورة إبراهيم · ٧"),
+                  q(Category.AYAH, "رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِن ذُرِّيَّتِي", "سورة إبراهيم · ٤٠"),
+                  q(Category.AYAH, "وَإِن تَعُدُّوا نِعْمَتَ اللَّهِ لَا تُحْصُوهَا", "سورة إبراهيم · ٣٤"),
+                  q(Category.AYAH, "وَمَا ذَٰلِكَ عَلَى اللَّهِ بِعَزِيزٍ", "سورة إبراهيم · ٢٠"),
+                  q(Category.AYAH, "إِنَّا نَحْنُ نَزَّلْنَا الذِّكْرَ وَإِنَّا لَهُ لَحَافِظُونَ", "سورة الحجر · ٩"),
+                  q(Category.AYAH, "فَاصْفَحِ الصَّفْحَ الْجَمِيلَ", "سورة الحجر · ٨٥"),
+                  q(Category.AYAH, "وَاعْبُدْ رَبَّكَ حَتَّىٰ يَأْتِيَكَ الْيَقِينُ", "سورة الحجر · ٩٩"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ مَعَ الَّذِينَ اتَّقَوا وَّالَّذِينَ هُم مُّحْسِنُونَ", "سورة النحل · ١٢٨"),
+                  q(Category.AYAH, "وَمَا بِكُم مِّن نِّعْمَةٍ فَمِنَ اللَّهِ", "سورة النحل · ٥٣"),
+                  q(Category.AYAH, "ادْعُ إِلَىٰ سَبِيلِ رَبِّكَ بِالْحِكْمَةِ وَالْمَوْعِظَةِ الْحَسَنَةِ", "سورة النحل · ١٢٥"),
+                  q(Category.AYAH, "إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ", "سورة الإسراء · ٩"),
+                  q(Category.AYAH, "وَقُل لِّعِبَادِي يَقُولُوا الَّتِي هِيَ أَحْسَنُ", "سورة الإسراء · ٥٣"),
+                  q(Category.AYAH, "وَقُل رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا", "سورة الإسراء · ٢٤"),
+                  q(Category.AYAH, "إِنَّ الصَّلَاةَ تَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ", "سورة العنكبوت · ٤٥"),
+                  q(Category.AYAH, "وَالْبَاقِيَاتُ الصَّالِحَاتُ خَيْرٌ عِندَ رَبِّكَ ثَوَابًا", "سورة الكهف · ٤٦"),
+                  q(Category.AYAH, "عَسَىٰ أَن يَهْدِيَنِ رَبِّي لِأَقْرَبَ مِنْ هَٰذَا رَشَدًا", "سورة الكهف · ٢٤"),
+                  q(Category.AYAH, "مَا شَاءَ اللَّهُ لَا قُوَّةَ إِلَّا بِاللَّهِ", "سورة الكهف · ٣٩"),
+                  q(Category.AYAH, "وَلَمْ أَكُن بِدُعَائِكَ رَبِّ شَقِيًّا", "سورة مريم · ٤"),
+                  q(Category.AYAH, "قَالَ رَبُّكَ هُوَ عَلَيَّ هَيِّنٌ", "سورة مريم · ٩"),
+                  q(Category.AYAH, "إِنَّا جَعَلْنَا مَا عَلَى الْأَرْضِ زِينَةً لَّهَا", "سورة الكهف · ٧"),
+                  q(Category.AYAH, "رَبِّ اشْرَحْ لِي صَدْرِي ۝ وَيَسِّرْ لِي أَمْرِي", "سورة طه · ٢٥-٢٦"),
+                  q(Category.AYAH, "لَا تَخَفْ إِنَّنِي مَعَكُمَا أَسْمَعُ وَأَرَىٰ", "سورة طه · ٤٦"),
+                  q(Category.AYAH, "لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ", "سورة الأنبياء · ٨٧"),
+                  q(Category.AYAH, "فَاسْتَجَبْنَا لَهُ وَنَجَّيْنَاهُ مِنَ الْغَمِّ", "سورة الأنبياء · ٨٨"),
+                  q(Category.AYAH, "وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِّلْعَالَمِينَ", "سورة الأنبياء · ١٠٧"),
+                  q(Category.AYAH, "رَبِّ لَا تَذَرْنِي فَرْدًا وَأَنتَ خَيْرُ الْوَارِثِينَ", "سورة الأنبياء · ٨٩"),
+                  q(Category.AYAH, "وَتَرَى النَّاسَ سُكَارَىٰ وَمَا هُم بِسُكَارَىٰ", "سورة الحج · ٢"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ يُدَافِعُ عَنِ الَّذِينَ آمَنُوا", "سورة الحج · ٣٨"),
+                  q(Category.AYAH, "وَلَيَنصُرَنَّ اللَّهُ مَن يَنصُرُهُ", "سورة الحج · ٤٠"),
+                  q(Category.AYAH, "قَدْ أَفْلَحَ الْمُؤْمِنُونَ", "سورة المؤمنون · ١"),
+                  q(Category.AYAH, "وَقُل رَّبِّ أَعُوذُ بِكَ مِنْ هَمَزَاتِ الشَّيَاطِينِ", "سورة المؤمنون · ٩٧"),
+                  q(Category.AYAH, "رَبِّ اغْفِرْ وَارْحَمْ وَأَنتَ خَيْرُ الرَّاحِمِينَ", "سورة المؤمنون · ١١٨"),
+                  q(Category.AYAH, "اللَّهُ نُورُ السَّمَاوَاتِ وَالْأَرْضِ", "سورة النور · ٣٥"),
+                  q(Category.AYAH, "وَتُوبُوا إِلَى اللَّهِ جَمِيعًا أَيُّهَ الْمُؤْمِنُونَ لَعَلَّكُمْ تُفْلِحُونَ", "سورة النور · ٣١"),
+                  q(Category.AYAH, "وَتَوَكَّلْ عَلَى الْحَيِّ الَّذِي لَا يَمُوتُ", "سورة الفرقان · ٥٨"),
+                  q(Category.AYAH, "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ", "سورة الفرقان · ٧٤"),
+                  q(Category.AYAH, "كَلَّا إِنَّ مَعِيَ رَبِّي سَيَهْدِينِ", "سورة الشعراء · ٦٢"),
+                  q(Category.AYAH, "الَّذِي خَلَقَنِي فَهُوَ يَهْدِينِ", "سورة الشعراء · ٧٨"),
+                  q(Category.AYAH, "وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ", "سورة الشعراء · ٨٠"),
+                  q(Category.AYAH, "رَبِّ هَبْ لِي حُكْمًا وَأَلْحِقْنِي بِالصَّالِحِينَ", "سورة الشعراء · ٨٣"),
+                  q(Category.AYAH, "أَمَّن يُجِيبُ الْمُضْطَرَّ إِذَا دَعَاهُ وَيَكْشِفُ السُّوءَ", "سورة النمل · ٦٢"),
+                  q(Category.AYAH, "وَمَن شَكَرَ فَإِنَّمَا يَشْكُرُ لِنَفْسِهِ", "سورة النمل · ٤٠"),
+                  q(Category.AYAH, "رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ", "سورة القصص · ٢٤"),
+                  q(Category.AYAH, "لَا تَخَفْ نَجَوْتَ مِنَ الْقَوْمِ الظَّالِمِينَ", "سورة القصص · ٢٥"),
+                  q(Category.AYAH, "كُلُّ شَيْءٍ هَالِكٌ إِلَّا وَجْهَهُ", "سورة القصص · ٨٨"),
+                  q(Category.AYAH, "وَمَن جَاهَدَ فَإِنَّمَا يُجَاهِدُ لِنَفْسِهِ", "سورة العنكبوت · ٦"),
+                  q(Category.AYAH, "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا", "سورة العنكبوت · ٦٩"),
+                  q(Category.AYAH, "فَاصْبِرْ إِنَّ وَعْدَ اللَّهِ حَقٌّ", "سورة الروم · ٦٠"),
+                  q(Category.AYAH, "وَلِلَّهِ الْمَشْرِقُ وَالْمَغْرِبُ", "سورة البقرة · ١١٥"),
+                  q(Category.AYAH, "فَسُبْحَانَ اللَّهِ حِينَ تُمْسُونَ وَحِينَ تُصْبِحُونَ", "سورة الروم · ١٧"),
+                  q(Category.AYAH, "وَلَا تُصَعِّرْ خَدَّكَ لِلنَّاسِ وَلَا تَمْشِ فِي الْأَرْضِ مَرَحًا", "سورة لقمان · ١٨"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ لَا يُحِبُّ كُلَّ مُخْتَالٍ فَخُورٍ", "سورة لقمان · ١٨"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ عِندَهُ عِلْمُ السَّاعَةِ", "سورة لقمان · ٣٤"),
+                  q(Category.AYAH, "وَلَا تَخْفَ عَلَى اللَّهِ خَافِيَةٌ", "سورة الحاقة · ١٨"),
+                  q(Category.AYAH, "وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ", "سورة القمر · ١٧"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ", "سورة الأحزاب · ٥٦"),
+                  q(Category.AYAH, "يَا أَيُّهَا الَّذِينَ آمَنُوا اذْكُرُوا اللَّهَ ذِكْرًا كَثِيرًا", "سورة الأحزاب · ٤١"),
+                  q(Category.AYAH, "وَمَا يَفْتَحِ اللَّهُ لِلنَّاسِ مِن رَّحْمَةٍ فَلَا مُمْسِكَ لَهَا", "سورة فاطر · ٢"),
+                  q(Category.AYAH, "إِلَيْهِ يَصْعَدُ الْكَلِمُ الطَّيِّبُ", "سورة فاطر · ١٠"),
+                  q(Category.AYAH, "إِنَّمَا يَخْشَى اللَّهَ مِنْ عِبَادِهِ الْعُلَمَاءُ", "سورة فاطر · ٢٨"),
+                  q(Category.AYAH, "سَلَامٌ قَوْلًا مِّن رَّبٍّ رَّحِيمٍ", "سورة يس · ٥٨"),
+                  q(Category.AYAH, "إِنَّمَا أَمْرُهُ إِذَا أَرَادَ شَيْئًا أَن يَقُولَ لَهُ كُن فَيَكُونُ", "سورة يس · ٨٢"),
+                  q(Category.AYAH, "وَسَلَامٌ عَلَى الْمُرْسَلِينَ ۝ وَالْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ", "سورة الصافات · ١٨١-١٨٢"),
+                  q(Category.AYAH, "لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ", "سورة الزمر · ٥٣"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا", "سورة الزمر · ٥٣"),
+                  q(Category.AYAH, "أَلَيْسَ اللَّهُ بِكَافٍ عَبْدَهُ", "سورة الزمر · ٣٦"),
+                  q(Category.AYAH, "إِنَّمَا يُوَفَّى الصَّابِرُونَ أَجْرَهُم بِغَيْرِ حِسَابٍ", "سورة الزمر · ١٠"),
+                  q(Category.AYAH, "وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ", "سورة غافر · ٦٠"),
+                  q(Category.AYAH, "وَأُفَوِّضُ أَمْرِي إِلَى اللَّهِ إِنَّ اللَّهَ بَصِيرٌ بِالْعِبَادِ", "سورة غافر · ٤٤"),
+                  q(Category.AYAH, "ادْفَعْ بِالَّتِي هِيَ أَحْسَنُ", "سورة فصلت · ٣٤"),
+                  q(Category.AYAH, "أَلَا إِلَى اللَّهِ تَصِيرُ الْأُمُورُ", "سورة الشورى · ٥٣"),
+                  q(Category.AYAH, "وَمَا أَصَابَكُم مِّن مُّصِيبَةٍ فَبِمَا كَسَبَتْ أَيْدِيكُمْ", "سورة الشورى · ٣٠"),
+                  q(Category.AYAH, "لَيْسَ كَمِثْلِهِ شَيْءٌ وَهُوَ السَّمِيعُ الْبَصِيرُ", "سورة الشورى · ١١"),
+                  q(Category.AYAH, "إِنَّا أَنزَلْنَاهُ فِي لَيْلَةِ الْقَدْرِ", "سورة القدر · ١"),
+                  q(Category.AYAH, "سَلَامٌ هِيَ حَتَّىٰ مَطْلَعِ الْفَجْرِ", "سورة القدر · ٥"),
+                  q(Category.AYAH, "لَا تُدْرِكُهُ الْأَبْصَارُ وَهُوَ يُدْرِكُ الْأَبْصَارَ", "سورة الأنعام · ١٠٣"),
+                  q(Category.AYAH, "فَاغْفِرْ لَنَا وَارْحَمْنَا وَأَنتَ خَيْرُ الْغَافِرِينَ", "سورة الأعراف · ١٥٥"),
+                  q(Category.AYAH, "إِنَّا فَتَحْنَا لَكَ فَتْحًا مُّبِينًا", "سورة الفتح · ١"),
+                  q(Category.AYAH, "هُوَ الَّذِي أَنزَلَ السَّكِينَةَ فِي قُلُوبِ الْمُؤْمِنِينَ", "سورة الفتح · ٤"),
+                  q(Category.AYAH, "وَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَرَهُ", "سورة الزلزلة · ٧"),
+                  q(Category.AYAH, "إِنَّمَا الْمُؤْمِنُونَ إِخْوَةٌ", "سورة الحجرات · ١٠"),
+                  q(Category.AYAH, "إِنَّ أَكْرَمَكُمْ عِندَ اللَّهِ أَتْقَاكُمْ", "سورة الحجرات · ١٣"),
+                  q(Category.AYAH, "وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ", "سورة ق · ١٦"),
+                  q(Category.AYAH, "مَا يَلْفِظُ مِن قَوْلٍ إِلَّا لَدَيْهِ رَقِيبٌ عَتِيدٌ", "سورة ق · ١٨"),
+                  q(Category.AYAH, "فَفِرُّوا إِلَى اللَّهِ", "سورة الذاريات · ٥٠"),
+                  q(Category.AYAH, "وَمَا خَلَقْتُ الْجِنَّ وَالْإِنسَ إِلَّا لِيَعْبُدُونِ", "سورة الذاريات · ٥٦"),
+                  q(Category.AYAH, "إِنَّ اللَّهَ هُوَ الرَّزَّاقُ ذُو الْقُوَّةِ الْمَتِينُ", "سورة الذاريات · ٥٨"),
+                  q(Category.AYAH, "وَاصْبِرْ لِحُكْمِ رَبِّكَ فَإِنَّكَ بِأَعْيُنِنَا", "سورة الطور · ٤٨"),
+                  q(Category.AYAH, "وَمَا يَنطِقُ عَنِ الْهَوَىٰ ۝ إِنْ هُوَ إِلَّا وَحْيٌ يُوحَىٰ", "سورة النجم · ٣-٤"),
+                  q(Category.AYAH, "وَأَن لَّيْسَ لِلْإِنسَانِ إِلَّا مَا سَعَىٰ", "سورة النجم · ٣٩"),
+                  q(Category.AYAH, "وَأَنَّ إِلَىٰ رَبِّكَ الْمُنتَهَىٰ", "سورة النجم · ٤٢"),
+                  q(Category.AYAH, "فَبِأَيِّ آلَاءِ رَبِّكُمَا تُكَذِّبَانِ", "سورة الرحمن · ١٣"),
+                  q(Category.AYAH, "هَلْ جَزَاءُ الْإِحْسَانِ إِلَّا الْإِحْسَانُ", "سورة الرحمن · ٦٠"),
+                  q(Category.AYAH, "كُلَّ يَوْمٍ هُوَ فِي شَأْنٍ", "سورة الرحمن · ٢٩"),
+                  q(Category.AYAH, "سَابِقُوا إِلَىٰ مَغْفِرَةٍ مِّن رَّبِّكُمْ", "سورة الحديد · ٢١"),
+                  q(Category.AYAH, "رَبَّنَا أَتْمِمْ لَنَا نُورَنَا وَاغْفِرْ لَنَا", "سورة التحريم · ٨"),
+                  q(Category.AYAH, "يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ", "سورة المجادلة · ١١"),
+                  q(Category.AYAH, "لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا", "سورة التوبة · ٤٠"),
+                  q(Category.AYAH, "وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا", "سورة الطلاق · ٢"),
+                  q(Category.AYAH, "وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ", "سورة الطلاق · ٣"),
+                  q(Category.AYAH, "سَيَجْعَلُ اللَّهُ بَعْدَ عُسْرٍ يُسْرًا", "سورة الطلاق · ٧"),
+                  q(Category.AYAH, "وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مِنْ أَمْرِهِ يُسْرًا", "سورة الطلاق · ٤"),
+                  q(Category.AYAH, "تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ", "سورة الملك · ١"),
+                  q(Category.AYAH, "وَإِنَّكَ لَعَلَىٰ خُلُقٍ عَظِيمٍ", "سورة القلم · ٤"),
+                  q(Category.AYAH, "فَاصْبِرْ صَبْرًا جَمِيلًا", "سورة المعارج · ٥"),
+                  q(Category.AYAH, "اسْتَغْفِرُوا رَبَّكُمْ إِنَّهُ كَانَ غَفَّارًا", "سورة نوح · ١٠"),
+                  q(Category.AYAH, "وَاذْكُرِ اسْمَ رَبِّكَ وَتَبَتَّلْ إِلَيْهِ تَبْتِيلًا", "سورة المزمل · ٨"),
+                  q(Category.AYAH, "وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا", "سورة المزمل · ٤"),
+                  q(Category.AYAH, "قُلْ هُوَ اللَّهُ أَحَدٌ", "سورة الإخلاص · ١"),
+                  q(Category.AYAH, "اللَّهُ الصَّمَدُ", "سورة الإخلاص · ٢"),
+                  q(Category.AYAH, "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ", "سورة الكوثر · ١"),
+                  q(Category.AYAH, "فَصَلِّ لِرَبِّكَ وَانْحَرْ", "سورة الكوثر · ٢"),
+                  q(Category.AYAH, "اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ", "سورة العلق · ١"),
+                  q(Category.AYAH, "وَاسْجُدْ وَاقْتَرِب", "سورة العلق · ١٩"),
+                  q(Category.AYAH, "أَلَمْ نَشْرَحْ لَكَ صَدْرَكَ", "سورة الشرح · ١"),
+                  q(Category.AYAH, "وَوَضَعْنَا عَنكَ وِزْرَكَ", "سورة الشرح · ٢"),
+                  q(Category.AYAH, "وَرَفَعْنَا لَكَ ذِكْرَكَ", "سورة الشرح · ٤"),
+                  q(Category.AYAH, "إِنَّ الْإِنسَانَ لَفِي خُسْرٍ ۝ إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ", "سورة العصر · ٢-٣"),
+                  q(Category.AYAH, "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ", "سورة الضحى · ٣"),
+                  q(Category.AYAH, "وَلَلْآخِرَةُ خَيْرٌ لَّكَ مِنَ الْأُولَىٰ", "سورة الضحى · ٤"),
+                  q(Category.AYAH, "أَلَيْسَ اللَّهُ بِأَحْكَمِ الْحَاكِمِينَ", "سورة التين · ٨"),
 
+                  // أذكار
                   q(Category.DHIKR, "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ", "ذكر"),
                   q(Category.DHIKR, "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "ذكر"),
                   q(Category.DHIKR, "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْحَيَّ الْقَيُّومَ وَأَتُوبُ إِلَيْهِ", "استغفار"),
@@ -116,6 +274,7 @@ jobs:
                   q(Category.DHIKR, "سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَٰهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ", "ذكر"),
                   q(Category.DHIKR, "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "دعاء"),
 
+                  // أحاديث
                   q(Category.HADITH, "«إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى»", "متفق عليه"),
                   q(Category.HADITH, "«لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ»", "متفق عليه"),
                   q(Category.HADITH, "«الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ»", "متفق عليه"),
@@ -125,6 +284,7 @@ jobs:
                   q(Category.HADITH, "«الدِّينُ النَّصِيحَةُ»", "رواه مسلم"),
                   q(Category.HADITH, "«كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَنِ: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ»", "متفق عليه"),
 
+                  // حكم
                   q(Category.HIKMA, "قِيمَةُ كُلِّ امْرِئٍ مَا يُحْسِنُهُ", "من الحكم المأثورة"),
                   q(Category.HIKMA, "مَنْ جَدَّ وَجَدَ، وَمَنْ زَرَعَ حَصَدَ", "من الحكم المأثورة"),
                   q(Category.HIKMA, "مَنْ صَبَرَ ظَفِرَ", "من الحكم المأثورة"),
@@ -134,9 +294,11 @@ jobs:
                   q(Category.HIKMA, "رُبَّ كَلِمَةٍ قَالَتْ لِصَاحِبِهَا دَعْنِي", "من الحكم المأثورة")
               )
 
-              fun random(enabled: Set<String>): Quote {
+              fun next(c: Context, enabled: Set<String>): Quote {
                   val pool = all.filter { it.category.key in enabled }
-                  return (if (pool.isEmpty()) all else pool).random()
+                  val list = if (pool.isEmpty()) all else pool
+                  val idx = Prefs.nextIndex(c, list.size)
+                  return list[idx]
               }
           }
 
@@ -149,6 +311,13 @@ jobs:
 
               fun save(c: Context, s: Set<String>) {
                   sp(c).edit().putStringSet("enabled", s).apply()
+              }
+
+              fun nextIndex(c: Context, size: Int): Int {
+                  val current = sp(c).getInt("idx", -1)
+                  val next = (current + 1) % size
+                  sp(c).edit().putInt("idx", next).apply()
+                  return next
               }
           }
           SAKINA_EOF
@@ -186,6 +355,7 @@ jobs:
           import androidx.compose.material3.Text
           import androidx.compose.runtime.Composable
           import androidx.compose.runtime.CompositionLocalProvider
+          import androidx.compose.runtime.LaunchedEffect
           import androidx.compose.runtime.getValue
           import androidx.compose.runtime.mutableStateOf
           import androidx.compose.runtime.remember
@@ -203,6 +373,7 @@ jobs:
           import androidx.compose.ui.unit.LayoutDirection
           import androidx.compose.ui.unit.dp
           import androidx.compose.ui.unit.sp
+          import kotlinx.coroutines.delay
 
           private val Navy = Color(0xFF0B1A2E)
           private val Navy2 = Color(0xFF13294A)
@@ -212,6 +383,7 @@ jobs:
           class MainActivity : ComponentActivity() {
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
+                  QuoteWidget.scheduleNext(this)
                   setContent { SakinaApp() }
               }
           }
@@ -220,7 +392,15 @@ jobs:
           fun SakinaApp() {
               val ctx = LocalContext.current
               var enabled by remember { mutableStateOf(Prefs.enabled(ctx)) }
-              var quote by remember { mutableStateOf(Quotes.random(enabled)) }
+              var quote by remember { mutableStateOf(Quotes.next(ctx, enabled)) }
+
+              // يقلب تلقائياً كل 30 ثانية داخل التطبيق
+              LaunchedEffect(enabled) {
+                  while (true) {
+                      delay(30_000L)
+                      quote = Quotes.next(ctx, enabled)
+                  }
+              }
 
               CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                   Box(
@@ -334,7 +514,7 @@ jobs:
                           }
                           Spacer(Modifier.height(10.dp))
                           OutlinedButton(
-                              onClick = { quote = Quotes.random(enabled) },
+                              onClick = { quote = Quotes.next(ctx, enabled) },
                               modifier = Modifier.fillMaxWidth().height(54.dp),
                               shape = RoundedCornerShape(16.dp),
                               border = BorderStroke(1.dp, Gold),
@@ -344,7 +524,7 @@ jobs:
                           }
                           Spacer(Modifier.height(16.dp))
                           Text(
-                              "اضغط على الودجت في الشاشة الرئيسية لتغيير الاقتباس.",
+                              "يتغير الاقتباس تلقائياً كل 30 ثانية داخل التطبيق، وعند فتح الهاتف أو الضغط على الودجت.",
                               color = Ivory.copy(alpha = 0.6f),
                               fontSize = 12.sp,
                               textAlign = TextAlign.Center
@@ -358,27 +538,60 @@ jobs:
           cat > 'app/src/main/java/com/sakina/app/QuoteWidget.kt' <<'SAKINA_EOF'
           package com.sakina.app
 
+          import android.app.AlarmManager
           import android.app.PendingIntent
           import android.appwidget.AppWidgetManager
           import android.appwidget.AppWidgetProvider
           import android.content.ComponentName
           import android.content.Context
           import android.content.Intent
+          import android.os.SystemClock
           import android.widget.RemoteViews
 
           class QuoteWidget : AppWidgetProvider() {
 
               override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
                   ids.forEach { update(context, manager, it) }
+                  scheduleNext(context)
               }
 
               override fun onReceive(context: Context, intent: Intent) {
                   super.onReceive(context, intent)
-                  if (intent.action == ACTION_NEXT) refreshAll(context)
+                  if (intent.action == ACTION_NEXT || intent.action == Intent.ACTION_USER_PRESENT) {
+                      refreshAll(context)
+                      scheduleNext(context)
+                  }
+              }
+
+              override fun onDisabled(context: Context) {
+                  super.onDisabled(context)
+                  val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  val intent = Intent(context, QuoteWidget::class.java).setAction(ACTION_NEXT)
+                  val pending = PendingIntent.getBroadcast(
+                      context, 1, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+                  am.cancel(pending)
               }
 
               companion object {
                   const val ACTION_NEXT = "com.sakina.app.NEXT_QUOTE"
+                  private const val INTERVAL_MS = 30_000L
+
+                  fun scheduleNext(context: Context) {
+                      val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                      val intent = Intent(context, QuoteWidget::class.java).setAction(ACTION_NEXT)
+                      val pending = PendingIntent.getBroadcast(
+                          context, 1, intent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      am.setInexactRepeating(
+                          AlarmManager.ELAPSED_REALTIME,
+                          SystemClock.elapsedRealtime() + INTERVAL_MS,
+                          INTERVAL_MS,
+                          pending
+                      )
+                  }
 
                   fun refreshAll(context: Context) {
                       val manager = AppWidgetManager.getInstance(context)
@@ -387,7 +600,7 @@ jobs:
                   }
 
                   private fun update(context: Context, manager: AppWidgetManager, id: Int) {
-                      val quote = Quotes.random(Prefs.enabled(context))
+                      val quote = Quotes.next(context, Prefs.enabled(context))
                       val views = RemoteViews(context.packageName, R.layout.widget_quote)
                       views.setTextViewText(R.id.label, quote.category.title)
                       views.setTextViewText(R.id.quote, quote.text)
